@@ -36,3 +36,9 @@ K5-anterior	claim	3d32d19	0
 K6-anterior	claim	ba86327	0
 K7-anterior	claim	c410449	0
 K-incompat-ausente-1119	claim	/tmp/nao-existe-claim-1119	3
+# pins de teste (retro 2026-11-26): digest fixado no N9 nao previsto no pre-registro
+P-origem-227	pin	01d9886 test_counterfactual_dox_contract.py	4
+P-origem-225	pin	0187f87 test_agent_pr79_composition_contract.py	4
+P-anterior-228	pin	d7ac1fd test_counterfactual_s2_fallback_veto_key_contract.py	0
+P-anterior-227-prod	pin	01d9886 core/cognitivo/counterfactual.py	0
+P-incompat-ausente	pin	01d9886 arquivo_inexistente.py	3
