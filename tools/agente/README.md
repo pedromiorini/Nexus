@@ -5,6 +5,7 @@ Scripts shell usados pelos agentes antes de agir no GitHub. Não fazem parte do 
 | Script | Uso | Saída |
 |---|---|---|
 | `predeleg.sh <head> <base>` | Antes de delegar/agir num PR: hashes existem? conflito previsto? | 0 ok (ou conflito só em `.md`); 2 conflito de código → pare; 3 hash inexistente → pare |
+| `base_viva.sh [HEAD] [MAIN]` | Wrapper fino: a branch ainda mescla limpo sobre a main atual? | 0/9/3: 0 mescla limpa; 9 conflito; 3 entrada inválida |
 | `preflight_rotina.sh` | Preflight da rotina diária (`NUVEM_STATUS=ok\|blocked`) | `MODO=nuvem` 0; `MODO=local` 10; `MODO=abortar` 3 |
 | `replay/check_resolution.sh <worktree> [arquivos]` | Após resolver conflito: marcadores, linhas de estado fora do bloco `NEXUS-CURRENT-STATE`, conflito de código | 0 ok; 1 falha; 2 conflito de código |
 | `replay/run_replay.sh [casos.tsv]` | Suíte de replay das falhas reais de 21/10/2026 (L-001..L-003) | 0 somente com ≥ 1 caso executado e todos os códigos esperados; 1 para entrada vazia/ilegível ou divergência |
@@ -13,11 +14,13 @@ Scripts shell usados pelos agentes antes de agir no GitHub. Não fazem parte do 
 | `claims_contrato.sh <dir>` | Antes do push: claim ativo em `CLAIMS.yaml` contra contrato que exige lista vazia (L-013) | 0 sem claims ativos, ou claims ativos sem `test_*.py` que afirme `claims: []`; 8 claims ativos e algum `test_*.py` afirma `claims: []` (PARAR, pede decisão, não edita o teste); 3 diretório ou `CLAIMS.yaml` ausente, ou YAML ilegível |
 | `timeout_margin_backtest.py coletar\|avaliar\|atual` | Retroprojeção da guarda sobre o histórico real do `nexus-contract-gate` (`docs/agentes/timeout_margin_historico.json`); `atual` é só relatório | `avaliar`: 0 critérios TM1–TM5 ok; 1 falha; 3 dado inválido. `atual`/`coletar`: 0 (3 se dado inválido) |
 
+`merge_tree_comum.sh` é biblioteca sourced (modo git `100644`). Não tem linha `set`. Só executa o `merge-tree` e devolve o rc cru; não imprime texto de guarda. `base_viva.sh` (0/9/3) e `predeleg.sh` (0/2/3) são wrappers finos: esses conjuntos de códigos de saída não foram unificados. `tools/agente/replay/predeleg.sh` é um shim, modo git `100755`, que faz `exec` do canônico `tools/agente/predeleg.sh`.
+
 `replay/old.sh` é **intencionalmente defeituoso** (reproduz o pipe que engoliu o código de saída — L-003) e só é usado pelos casos do replay; `replay/fakegh` é um `gh` falso que registra ações sem tocar o GitHub. `replay/new.sh` é o fluxo correto.
 
 O runner exige arquivo regular legível e conclui sua leitura antes de executar casos. Arquivo vazio, somente comentários/linhas vazias, ausência, diretório, erro de leitura ou tipo de caso desconhecido falham fechados. A última linha sem newline é executada. Um código não-zero esperado da guarda continua sendo um replay aprovado. Regressões: `python -m unittest -v test_agent_replay_contract.py`.
 
-O runner deve manter modo Git `100755`: `tools/agente/replay/run_replay.sh` funciona diretamente, sem prefixo `bash`. A regressão de execução direta usa a tabela padrão de 25 casos (11 originais + 6 `tmo` da guarda de timeout + 8 `claim` da guarda de claims) e não altera permissões para mascarar falhas.
+O runner deve manter modo Git `100755`: `tools/agente/replay/run_replay.sh` funciona diretamente, sem prefixo `bash`. A regressão de execução direta usa a tabela padrão de 33 casos (11 originais + 6 `tmo` da guarda de timeout + 16 `claim` da guarda de claims) e não altera permissões para mascarar falhas. Os 11 originais são 3 `gh`, 3 `res`, 1 `merge` e 4 `pre`. Os 16 `claim` são 8 do bloco de 2026-11-18 e 8 do bloco de 2026-11-19.
 
 ## Registro e aceite das instruções
 
@@ -31,4 +34,4 @@ O runner deve manter modo Git `100755`: `tools/agente/replay/run_replay.sh` func
 
 A guarda de timeout **não** é passo bloqueante do CI (modo relatório, ver `docs/agentes/MARGEM_TIMEOUT_CI.md`); só os casos `tmo` do replay, que não dependem de durações reais, rodam no CI.
 
-Os casos `drift` do replay (`replay/casos_drift.tsv`) são de uso **local**: o job `Agent guard replay` do CI não instala bandit e continua só com `casos.tsv` (25 casos). `bash tools/agente/replay/run_replay.sh tools/agente/replay/casos_drift.tsv` exige bandit e, para `D-origem`, o SHA `afd12a5` (`git fetch origin pull/132/head`). Ver `docs/agentes/ARTEFATOS_DRIFT.md`.
+Os casos `drift` do replay (`replay/casos_drift.tsv`) são de uso **local**: o job `Agent guard replay` do CI não instala bandit e continua só com `casos.tsv` (33 casos). `bash tools/agente/replay/run_replay.sh tools/agente/replay/casos_drift.tsv` exige bandit e, para `D-origem`, o SHA `afd12a5` (`git fetch origin pull/132/head`). Ver `docs/agentes/ARTEFATOS_DRIFT.md`.
