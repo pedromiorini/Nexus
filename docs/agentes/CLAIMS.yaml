@@ -1,4 +1,14 @@
 # Claims (leases): vivem só no branch do PR aberto; o último commit do PR remove o claim antes do merge (§9C.3, v3.4.2).
 # Dois claims ativos não podem cobrir o mesmo arquivo. Prazo máximo recomendado: 72 h.
 schema_version: 1
-claims: []
+claims:
+  - agente: grok-bot
+    tarefa: "generate_prediction e precision_weighting recusam nível, contexto e peso inválidos"
+    arquivos:
+      - core/cognitivo/predictive_coding.py
+      - test_predictive_level_weight_contract.py
+      - tools/cognitivo_mutation.py
+      - CONTINUATION.md
+      - AUDIT_REALITY_REPORT.md
+      - audit_reality.json
+    expira_em: "2026-12-04T18:00:00+00:00"
