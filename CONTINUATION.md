@@ -7,6 +7,39 @@ tests: CURRENT_TESTS
 bandit_low: 139
 -->
 
+## Rodada — generate_prediction e precision_weighting falham fechado — 2026-12-02
+
+- **Base:** `a33d1402a011928f96c543a0076a167466f15efb` (`origin/main`, CI verde na abertura desta rodada). Branch `cursor/predictive-level-weight-eda8`. Agent-Id: `grok-bot`.
+- **Bloco `NEXUS-CURRENT-STATE`:** não reescrito. Continua `tests: CURRENT_TESTS` e `bandit_low: 139`. `NEXUS_EVIDENCE.md`, `NEXUS_KNOWLEDGE.md` e `SECURITY_TRIAGE.md` não foram editados: o item não muda alegação de capacidade. Os relatórios de realidade só atualizam a contagem de linhas do módulo (490 → 501; extraídos 7442 → 7453). O núcleo continua 23011 linhas, 210 classes, 690 funções.
+- **Claim:** neste branch, `docs/agentes/CLAIMS.yaml`, agente `grok-bot`, `expira_em: 2026-12-04T18:00:00+00:00`. `bash tools/agente/claims_contrato.sh .` saiu 0: `OK: 1 claim(s) ativo(s), nenhum contrato de lista vazia`. `validar_registro.py --expirados aviso` saiu 0, só os dois avisos de versão 3.4.1 dos agentes Cursor. O claim permanece neste rascunho. A remoção do §9C.3 é o último commit antes de um merge; esta rodada não mescla.
+- **PRs abertas:** só dependabot #229–#232 (`requirements-dev.txt`). Nenhum arquivo delas entrou neste diff. PRs #38–#50/#60 e `core/constitutional_brain.py` não foram editados. `tools/targeted_mutation.py` não cita este módulo e ficou intocado.
+- **Fora deste diff:** workflows, lock, `test_*.py` já pinados pelo N9. O contrato novo é `test_predictive_level_weight_contract.py`.
+
+### Fenômeno e hipóteses
+
+Em `a33d140`, `generate_prediction(True, {})` grava no balde 1 (`detected_features`, confiança 0.6, `total_predictions` 1). `False` grava no balde 0. `1.0` também cai no balde 1. `1.5`, `-1`, `5`, NaN e ±infinito levantam `KeyError` na hora do append. `None`, `str`, `bytes`, `bool`, `list`, `tuple` e subclasse de `dict` no contexto do nível 0 gravam `sensory_features`. `precision_weighting` com magnitude 1 devolve `1.0` para `True`, `0.0` para `False`, NaN/±infinito para os não finitos, e `2.0` para o inteiro 2.
+
+RED, produção ainda a de `a33d140`: `PYTHONPATH=. NEXUS_AUDIT_DB=/tmp/nexus_audit_red.sqlite3 LC_ALL=C /tmp/nexus-ci/bin/python -m unittest -v test_predictive_level_weight_contract.py` saiu 1. 11 testes, 32 falhas, 7 erros. Controles que passaram: níveis 0–4 com `dict`, caminho abstrato com `world_model` verdadeiro, pesos em `[0, 1]` e o produto Hypothesis.
+
+- **H1.** Nível que não é `int` exato já levantava `TypeError` com a mensagem do contrato. Falsificada: bool e `1.0` gravaram; fora do balde o erro foi `KeyError`.
+- **H2.** `True` e `False` ocupavam baldes próprios. Falsificada: `True` aumentou o balde 1 e `False` o balde 0.
+- **H3.** Contexto que não é `dict` exato já era recusado. Falsificada: os sete recipientes inválidos gravaram predição.
+- **H4.** Peso bool, não finito ou fora de `[0, 1]` já falhava fechado. Falsificada: os valores acima viraram produto.
+- **H5.** Níveis 0–4 com `dict` e pesos finitos em `[0, 1]` preservam texto, confiança e produto já medidos. Sobreviveu nos controles, antes e depois.
+
+GREEN no mesmo contrato: 11 testes, 0,060 s, saída 0. Seis mutantes novos (`predictive_level_type_unchecked`, `predictive_level_bucket_unchecked`, `predictive_context_type_unchecked`, `predictive_weight_type_unchecked`, `predictive_weight_range_unchecked`, `predictive_weight_finite_unchecked`) saíram `killed`. O pré-flight do catálogo inteiro (1146 entradas) saiu sem erro. O catálogo completo não foi reexecutado aqui.
+
+### Gates neste ambiente
+
+Python 3.12.3 em `/tmp/nexus-ci` (`pip install --require-hashes -r requirements-ci.lock`). Não há `python3.11` neste ambiente; o CI usa 3.11. Ruff 0.17.1, Bandit 1.9.4, Coverage 7.16.2, Hypothesis 6.170.5. `PYTHONPATH=.`. `NEXUS_AUDIT_DB` fora do repo. `LC_ALL=C`.
+
+- Ruff e `compileall` dos caminhos do workflow: saída 0. `git diff --check`: saída 0.
+- Suíte `coverage run --branch -m unittest discover -p 'test_*.py'`: 1752 testes, 197,198 s, saída 0, `OK (expected failures=5)`. Demo `coverage run --append --branch core/constitutional_brain.py` com `NEXUS_INTEGRATED_SUMMARY=/tmp/integrated.json`: saída 0. O resumo tem `result` passed, `skipped` `['0']`, `duplicates` `[]`. O banner do demo não é evidência de capacidade. Pisos: total 84%, fila 97%, VRAM 95%, temporal 94%, Vita 81%, núcleo 72%, `core/cognitivo/*` 98%. `predictive_coding.py` 99% (197 stmts, 2 miss, 1 branch parcial em `147-148` e `388->392`, trechos anteriores a esta guarda). Todos os `--fail-under` saíram 0.
+- Bandit na árvore `/tmp/nexus-main` de `a33d140`, comando `bandit -r core vita tools -f json -o /tmp/base.json`: 139 LOW, 0 MEDIUM, 0 HIGH, saída 1 pelos LOW. No branch, `bandit -r core vita tools -b /tmp/base.json -f json`: 0 achados novos, saída 0. Totais continuam 139 LOW, 0 MEDIUM, 0 HIGH. `security_triage.py /tmp/bandit-full.json SECURITY_TRIAGE.md --check`: saída 0.
+- `reality_audit.py`: saída 0. O diff é só a contagem de linhas citada acima. Não é evidência de capacidade.
+- `predeleg.sh HEAD origin/main`: `OK: sem conflito`, saída 0. `LC_ALL=C bash tools/agente/replay/run_replay.sh`: 33 executados, saída 0.
+- **Não verificado:** actionlint, zizmor, Python 3.11/3.13 e o CI hospedado. O catálogo `tools/cognitivo_mutation.py` inteiro e `tools/targeted_mutation.py` não foram reexecutados nesta máquina. `hierarchical_prediction_cycle` continua exigindo `dict` porque chama `generate_prediction`; observação que não seja `dict` exato agora falha na primeira predição, antes de gravar baldes. Subclasse de `int` no nível e subclasse de `dict` no contexto são recusadas. `Decimal` no peso é `TypeError` (não é `numbers.Real`). Não há relógio injetável: o timestamp da predição continua `time.time()`.
+
 ## Rodada — pressure_critical só aceita bool exato — 2026-11-26
 
 - **Base:** `d7e092f809cb6ca71617805a01eec0fb092b0014` (`origin/main`). Branch `cursor/deferred-pressure-flag-122a`. Agent-Id: `grok-bot`.
