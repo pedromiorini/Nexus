@@ -32,6 +32,7 @@ STATS = ("test_episodic_memory_statistics_contract.py", "test_episodic_memory_ex
 PREDICTIVE = "core/cognitivo/predictive_coding.py"
 POMDP = ("test_predictive_coding_extraction_contract.py", "test_pomdp_belief_filter_contract.py")
 PC_EXTRACTION = ("test_predictive_coding_extraction_contract.py",)
+PC_LEVEL = ("test_predictive_level_weight_contract.py",)
 MCTS = "core/cognitivo/mcts_planner.py"
 MCTS_INPUT = ("test_mcts_planner_input_contract.py", "test_mcts_planner_extraction_contract.py",
               "test_mcts_available_actions_contract.py")
@@ -196,6 +197,32 @@ MUTATIONS = [
              "if not is_sequence(observation_likelihoods):", tests=POMDP),
     Mutation("predictive_module_pulls_monolith", PREDICTIVE,
              "import math\n", "import math\nimport core.constitutional_brain  # noqa: F401\n", tests=PC_EXTRACTION),
+    Mutation("predictive_level_type_unchecked", PREDICTIVE,
+             'if type(level) is not int:\n            raise TypeError("prediction level must be an int")',
+             'if False:\n            raise TypeError("prediction level must be an int")', tests=PC_LEVEL),
+    Mutation("predictive_level_bucket_unchecked", PREDICTIVE,
+             'if level < 0 or level >= self.num_levels or level not in self.predictions:\n'
+             '            raise ValueError("prediction level must be a hierarchical level")',
+             'if False:\n            raise ValueError("prediction level must be a hierarchical level")',
+             tests=PC_LEVEL),
+    Mutation("predictive_context_type_unchecked", PREDICTIVE,
+             'if type(context) is not dict:\n            raise TypeError("prediction context must be a dict")',
+             'if False:\n            raise TypeError("prediction context must be a dict")', tests=PC_LEVEL),
+    Mutation("predictive_weight_type_unchecked", PREDICTIVE,
+             'if isinstance(attention_weight, bool) or not isinstance(attention_weight, Real):\n'
+             '            raise TypeError("attention_weight must be a real number")',
+             'if False:\n            raise TypeError("attention_weight must be a real number")',
+             tests=PC_LEVEL),
+    Mutation("predictive_weight_range_unchecked", PREDICTIVE,
+             'if attention_weight < 0 or attention_weight > 1:\n'
+             '            raise ValueError("attention_weight must be a finite real in [0, 1]")',
+             'if False:\n            raise ValueError("attention_weight must be a finite real in [0, 1]")',
+             tests=PC_LEVEL),
+    Mutation("predictive_weight_finite_unchecked", PREDICTIVE,
+             'if not math.isfinite(weight):\n'
+             '            raise ValueError("attention_weight must be a finite real in [0, 1]")',
+             'if False:\n            raise ValueError("attention_weight must be a finite real in [0, 1]")',
+             tests=PC_LEVEL),
     Mutation("monolith_stops_reexporting_predictive", "core/constitutional_brain.py",
              "from core.cognitivo.predictive_coding import Prediction, PredictionError, RealPredictiveCodingSystem",
              "from core.cognitivo.predictive_coding import Prediction, PredictionError, RealPredictiveCodingSystem as _R\n"

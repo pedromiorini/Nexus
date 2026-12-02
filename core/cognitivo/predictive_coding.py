@@ -3,6 +3,8 @@
 Extração strangler: o código abaixo foi movido sem alteração de comportamento;
 core.constitutional_brain reexporta Prediction, PredictionError e
 RealPredictiveCodingSystem no ponto original.
+generate_prediction e precision_weighting recusam nível, contexto e peso
+inválidos antes de gravar estado ou devolver um produto.
 """
 
 import math
@@ -244,16 +246,24 @@ class RealPredictiveCodingSystem:
     def generate_prediction(self, level: int, context: Dict[str, Any]) -> Prediction:
         """
         Gerar predição top-down em um nível.
-        
-        Higher levels predict lower levels.
-        
+
+        ``level`` tem de ser o int exato de um balde já criado. ``context`` tem
+        de ser um dict exato. Bool, float e outros recipientes não são gravados.
+
         Args:
             level: Nível hierárquico
             context: Contexto para predição
-        
+
         Returns:
             Prediction
         """
+        if type(level) is not int:
+            raise TypeError("prediction level must be an int")
+        if level < 0 or level >= self.num_levels or level not in self.predictions:
+            raise ValueError("prediction level must be a hierarchical level")
+        if type(context) is not dict:
+            raise TypeError("prediction context must be a dict")
+
         # Usar world model se disponível para predições
         if self.world_model and level >= 2:
             predicted_value = self._generate_abstract_prediction(context)
@@ -428,18 +438,19 @@ class RealPredictiveCodingSystem:
         
         Args:
             error: Erro a ponderar
-            attention_weight: Peso atencional (0-1)
-        
+            attention_weight: Peso atencional real, finito, em [0, 1]
+
         Returns:
             Weighted error
         """
-        # Precision comes from prediction confidence
-        # Attention amplifies precision
-        effective_precision = attention_weight
-
-        weighted = error.error_magnitude * effective_precision
-
-        return weighted
+        if isinstance(attention_weight, bool) or not isinstance(attention_weight, Real):
+            raise TypeError("attention_weight must be a real number")
+        if attention_weight < 0 or attention_weight > 1:
+            raise ValueError("attention_weight must be a finite real in [0, 1]")
+        weight = float(attention_weight)
+        if not math.isfinite(weight):
+            raise ValueError("attention_weight must be a finite real in [0, 1]")
+        return error.error_magnitude * weight
 
     def hierarchical_prediction_cycle(self, observation: Dict[str, Any]) -> Dict[str, Any]:
         """
