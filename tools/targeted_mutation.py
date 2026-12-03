@@ -248,9 +248,28 @@ MUTATIONS = [
     Mutation(
         "queue_enqueue_reason_type",
         "core/deferred_task_queue.py",
-        "if not isinstance(reason, str):",
-        "if False:",
+        "        if isinstance(priority, bool) or not isinstance(priority, int):\n"
+        "            raise ValueError(\"priority deve ser inteiro\")\n"
+        "        if not isinstance(reason, str):\n"
+        "            raise ValueError(\"reason deve ser string\")\n",
+        "        if isinstance(priority, bool) or not isinstance(priority, int):\n"
+        "            raise ValueError(\"priority deve ser inteiro\")\n"
+        "        if False:\n"
+        "            raise ValueError(\"reason deve ser string\")\n",
         tests=("test_deferred_enqueue_boundary_contract.py",),
+    ),
+    Mutation(
+        "queue_requeue_reason_type",
+        "core/deferred_task_queue.py",
+        "    def requeue(self, task: DeferredTask, reason: str = \"\") -> bool:\n"
+        "        \"\"\"Reinsere uma tarefa em voo no máximo uma vez e sem exceder a capacidade.\"\"\"\n"
+        "        if not isinstance(reason, str):\n"
+        "            raise ValueError(\"reason deve ser string\")\n",
+        "    def requeue(self, task: DeferredTask, reason: str = \"\") -> bool:\n"
+        "        \"\"\"Reinsere uma tarefa em voo no máximo uma vez e sem exceder a capacidade.\"\"\"\n"
+        "        if False:\n"
+        "            raise ValueError(\"reason deve ser string\")\n",
+        tests=("test_deferred_requeue_reason_contract.py",),
     ),
     Mutation("vita_failure_threshold_boundary", "vita/nexus_constitutional_bridge_v3.py", "failure_rate >= self.reprocessing_thresholds[\"failure_rate\"]", "failure_rate > self.reprocessing_thresholds[\"failure_rate\"]"),
     Mutation("vita_audit_order", "vita/nexus_constitutional_bridge_v3.py", "reversed(rows)", "rows"),
