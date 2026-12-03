@@ -1,4 +1,14 @@
 # Claims (leases): vivem só no branch do PR aberto; o último commit do PR remove o claim antes do merge (§9C.3, v3.4.2).
 # Dois claims ativos não podem cobrir o mesmo arquivo. Prazo máximo recomendado: 72 h.
 schema_version: 1
-claims: []
+claims:
+  - agente: grok-bot
+    tarefa: "requeue recusa reason que não é str antes de reinsere ou descartar"
+    arquivos:
+      - core/deferred_task_queue.py
+      - test_deferred_requeue_reason_contract.py
+      - tools/targeted_mutation.py
+      - CONTINUATION.md
+      - AUDIT_REALITY_REPORT.md
+      - audit_reality.json
+    expira_em: "2026-12-06T06:00:00+00:00"
