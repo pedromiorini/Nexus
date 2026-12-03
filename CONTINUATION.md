@@ -7,6 +7,22 @@ tests: CURRENT_TESTS
 bandit_low: 139
 -->
 
+## Rodada — remoção do claim vazado do grok-bot — 2026-12-03
+
+- **Base:** `c96ec7ca49c313ea9150ec35ee0043828824e9d1` (`origin/main`, conferido com `git rev-parse origin/main` depois de `git fetch origin main`). Branch `cursor/remove-claim-vazado-grok-bot-3f0f`. Agent-Id: `cursor-grok-4-7`.
+- **Bloco `NEXUS-CURRENT-STATE`:** não reescrito. Continua `commit: HEAD`, `ci_run: CURRENT_RUN`, `tests: CURRENT_TESTS`, `bandit_low: 139`. `NEXUS_EVIDENCE.md`, `NEXUS_KNOWLEDGE.md` e `SECURITY_TRIAGE.md` não foram editados.
+- **Fato:** nesse commit, `docs/agentes/CLAIMS.yaml` tinha um claim de `grok-bot` (tarefa da codificação preditiva, `expira_em: 2026-12-04T18:00:00+00:00`). `git show eb1441b^:docs/agentes/CLAIMS.yaml` (`19fa09dc`, pai do merge `#233`) termina em `claims: []`. `git show --stat eb1441b -- docs/agentes/CLAIMS.yaml` registra +11/−1. `git log -- docs/agentes/CLAIMS.yaml` não tem commit depois de `eb1441b` nessa trilha.
+- **PRs abertas:** a API listou só a `#238` (Dependabot, não é rascunho). `git diff --name-only` entre o merge-base com `origin/main` e `origin/pr/238` lista só `requirements-dev.txt`. `git show origin/pr/238:docs/agentes/CLAIMS.yaml` repete o claim da `main`. Esse arquivo não entrou neste diff.
+- **Claim novo:** não foi criado. O pedido desta rodada autoriza a remoção e proíbe claim novo. Tensão declarada com a §9C.2, que pede abrir claim antes de começar: um claim neste branch repetiria o vazamento que a rodada existe para tirar da `main`.
+- **Antes da edição**, no working tree de `c96ec7c`: `bash tools/agente/claims_contrato.sh .` saiu 0, stdout `OK: 1 claim(s) ativo(s), nenhum contrato de lista vazia`. `rg -l CLAIMS.yaml test_*.py` listou cinco arquivos. `PYTHONPATH=. NEXUS_AUDIT_DB=/tmp/nexus_audit_claims_antes.sqlite3 LC_ALL=C python3 -m unittest` desses cinco saiu 0: 79 testes, 0,653 s, `OK`. Python 3.12.3 do sistema. Não há `python3.11` neste ambiente.
+- **Depois da edição** (`claims: []`; comentários e `schema_version: 1` iguais): o mesmo `claims_contrato.sh` saiu 0, stdout `OK: sem claims ativos`. Os mesmos cinco módulos, com `NEXUS_AUDIT_DB=/tmp/nexus_audit_claims_depois.sqlite3`, saíram 0: 79 testes, 0,691 s, `OK`. `PYTHONPATH=. python3 tools/agente/validar_registro.py --expirados aviso` saiu 0, só os dois avisos de versão 3.4.1 de `cursor-grok-4-7` e `cursor-grok-4-7-il`.
+- **Guarda de artefatos:** `PY=/tmp/nexus-ci/bin/python bash tools/agente/artefatos_drift.sh .` saiu 0. Venv com Bandit 1.9.4 e PyYAML 6.0.3, Python 3.12.3. Sem linha `DRIFT:`. `PY=/tmp/nexus-ci/bin/python bash tools/agente/claims_contrato.sh .` saiu 0, stdout `OK: sem claims ativos`.
+- **Interpretação:** no arquivo local não há claim ativo. Os testes que citam `CLAIMS.yaml` já passavam com o claim presente; a saída 8 do guarda não ocorreu neste checkout, porque nenhum `test_*.py` casa o regex de lista vazia. A remoção cumpre a §9C.3 na `main`. Não é evidência de capacidade.
+- **Hipóteses:** H1, o claim ainda estava na `main` — sobrevive no estado medido antes da edição. H2, o merge `#233` o introduziu e nada posterior o tirou — sobrevive (`eb1441b` é o último commit do arquivo). H3, outra PR aberta editava `CLAIMS.yaml` — não sobrevive (só `requirements-dev.txt` na `#238`). H4, esvaziar a lista quebraria os cinco módulos — não sobrevive (79 testes, saída 0). H5, o guarda sairia 8 com o claim — não sobrevive neste checkout (saída 0 com 1 claim).
+- **Limitações:** o registro de `cursor-grok-4-7` não lista `docs/agentes/CLAIMS.yaml` no escopo e segue com aceite 3.4.1; o registro não foi editado. A `#238` não foi rebaseada, comentada nem fechada. Suíte completa, mutação, cobertura, actionlint e zizmor não foram reexecutados.
+- **Não verificado:** CI hospedado, Python 3.11/3.13, e se a `#238` vai herdar `claims: []` depois que esta branch entrar na `main`.
+- **Próximo passo:** PR rascunho contra `main`, sem marcar pronto e sem merge.
+
 ## Rodada — generate_prediction e precision_weighting falham fechado — 2026-12-02
 
 - **Base:** `a33d1402a011928f96c543a0076a167466f15efb` (`origin/main`, CI verde na abertura desta rodada). Branch `cursor/predictive-level-weight-eda8`. Agent-Id: `grok-bot`.
