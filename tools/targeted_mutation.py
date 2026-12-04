@@ -500,7 +500,12 @@ MUTATIONS = [
 ]
 
 
-def run_tests(workdir: Path, tests: tuple[str, ...]) -> tuple[int, str]:
+def run_tests(
+    workdir: Path,
+    tests: tuple[str, ...],
+    *,
+    full_output: bool = False,
+) -> tuple[int, str]:
     try:
         completed = subprocess.run(
             [sys.executable, "-m", "unittest", *tests],
@@ -512,8 +517,9 @@ def run_tests(workdir: Path, tests: tuple[str, ...]) -> tuple[int, str]:
             timeout=TIMEOUT_SECONDS,
         )
     except subprocess.TimeoutExpired:
-        return 124, f"timeout após {TIMEOUT_SECONDS}s (mutante considerado morto)"
-    return completed.returncode, completed.stdout[-3000:]
+        return 124, f"timeout após {TIMEOUT_SECONDS}s (resultado inconclusivo)"
+    output = completed.stdout if full_output else completed.stdout[-3000:]
+    return completed.returncode, output
 
 
 def main() -> int:

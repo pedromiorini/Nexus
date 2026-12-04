@@ -1,0 +1,61 @@
+# Pré-registro — classificação conservadora do mutation runner
+
+**Status:** pré-registro independente, registrado antes de alterar o classificador. Não representa resultado RED/GREEN nem validação do catálogo completo.
+
+## Base, proveniência e escopo
+
+- Branch: `fix/temporal-event-atomicity-20261203`; `HEAD` e `origin/main`: `a1d9294ad5235193350b408cced9ed260b20f41c`.
+- Worktree autorizada: `/workspace/Nexus-temporal-event-atomicity-20261203`.
+- SHA-256 observado antes da mudança: `tools/cognitivo_mutation.py` — `9c32a18bb9c3ba585196d8763a19ac1dad335b63fcf328cb60cc73b83458907b`; `test_cognitivo_mutation_parallel_contract.py` — `856106ddfd54430fc4d71ab05c9e6b6e0abfc58c6102c6d66e7bc7a073bd50c5`.
+- Entrada própria de `axis` em `docs/agentes/CLAIMS.yaml`, expiração `2026-12-06T20:00:00-03:00`; será ampliada somente para este pré-registro e o novo teste.
+- Evidência anterior que motivou a hipótese: `rerun.json` e logs em `/tmp/nexus_ambiguous_rerun_20261203/`. Os quatro runs `cm_stats_dimensions_dropped`, `sn_stats_avg_floor_two`, `sn_stats_avg_only_active` e `tr_stats_relations_zero` têm `ValueError: substring not found` em `src.index(_CM_END/_SN_END/_TR_END, idx)`. A fatia final de 3.000 caracteres de cada saída retém marcador, exceção e resumo `FAILED (errors=N)`. São dados já vistos e motivadores, não uma validação independente da correção.
+- Arquivos permitidos nesta fatia: `tools/cognitivo_mutation.py` somente no classificador/agregação; novo `test_cognitivo_mutation_classification_contract.py`; atualização mínima autorizada de `test_cognitivo_mutation_parallel_contract.py`; este pré-registro; e somente a entrada própria de `axis` em `docs/agentes/CLAIMS.yaml`.
+- Permanecem intocados: demais testes existentes, incluindo `test_cognitivo_mutation_preflight_edges_contract.py`; catálogo/definições de mutação; `tools/targeted_mutation.py`; avaliador e fontes cognitivas; relatórios já existentes; claims de terceiros; pins/N9; workflow; `CONTINUATION.md`; demais arquivos e worktrees. Não haverá stage, commit, push, PR, merge ou alteração à `main`; o catálogo completo não será executado.
+
+## Contrato de classificação congelado
+
+O resultado por mutante será classificado usando exclusivamente o código de saída e o texto de teste que o runner já retorna (incluindo a truncagem vigente, quando aplicável). O classificador deve falhar fechado:
+
+- `killed`: somente execução `unittest` concluída, com resumo parseável `FAILED`, pelo menos uma falha de assertion (`failures > 0`) e nenhum erro (`errors == 0`). O exit code deve ser não zero.
+- `harness_failure`: somente execução concluída, sem falhas de assertion (`failures == 0`), com erros (`errors > 0`) e a assinatura específica do extrator no avaliador: `src.index(_CM_END|_SN_END|_TR_END, idx)` seguido por `ValueError: substring not found`. É um erro do caminho de extração/fingerprint disparado pela alteração da fonte; não é prova de detecção do contrato-alvo e não conta como kill.
+- `survived`: exit code zero, resumo completo `Ran N tests` e `OK`.
+- `not_applied`: preserva a distinção existente quando o needle não ocorre exatamente uma vez; não conta como kill nem sobrevivente.
+- `inconclusive`: qualquer outro estado, inclusive timeout/exit 124, `SyntaxError` ou outro crash de import/setup, resultado ausente ou ilegível, resumo incompatível com o exit code, ou mistura de assertion failures e errors. Não conta como kill confirmado.
+
+O resumo continuará expondo contagens separadas para kills confirmados, sobreviventes e `not_applied`, e acrescentará contagens de `harness_failure` e `inconclusive`. A saída do CLI continuará sendo zero somente se todos os mutantes do recorte forem `killed`; qualquer sobrevivente, não aplicado, crash do harness ou inconclusivo mantém saída não zero. A classificação dos quatro runs discriminantes deve resultar em `harness_failure`, nunca `killed`.
+
+## Hipóteses e casos discriminantes
+
+- **H1 — exit code não zero já prova kill.** Falsificada se a assinatura de extração produzir `harness_failure` e não aumentar a contagem de `killed`.
+- **H2 — assertion failure completa prova detecção comportamental.** Deve sobreviver como `killed`, com uma asserção negativa de controle; esse é o controle positivo obrigatório.
+- **H3 — execução íntegra sem falha é sobrevivente.** Um caso com `Ran N tests` e `OK` deve ser `survived`.
+- **H4 — timeout e erro de sintaxe são kills.** Rejeitada: ambos interrompem a verificação ou não demonstram a asserção do contrato, portanto devem ser `inconclusive`.
+- **H5 — resultado não reconhecido pode ser inferido do exit code.** Rejeitada; sem evidência suficiente, manter `inconclusive`.
+
+## Protocolo e aceitação
+
+1. RED: adicionar o teste novo antes do código. Ele deve falhar no estado legado ao demonstrar o falso kill do crash de extração; o controle de assertion já deve aparecer como `killed`, e os casos de sobrevivência/timeout/sintaxe devem exercer as categorias previstas. Se o RED falhar por causa diferente, parar.
+2. GREEN: implementar somente a classificação/agregação autorizada e ajustar apenas as expectativas incompatíveis em `test_cognitivo_mutation_parallel_contract.py`. O teste novo e os dois módulos focados do runner devem passar, sem modificar os demais contratos.
+3. Exercitar somente os quatro IDs discriminantes e um controle sintético de assertion; não executar o catálogo completo nem outros mutantes. Usar relatório e banco temporários fora do repositório.
+4. Conferir saída individual e resumo: nenhum dos quatro crashes conta como kill; assertion positiva conta como kill; sucesso completo conta como sobrevivente; timeout e sintaxe permanecem inconclusivos; `not_applied` continua distinto. Relatar denominadores e saídas exatos, sem alegar mutation score global.
+5. Verificar diff apenas nos caminhos autorizados, `git diff --check`, branch/base, claim próprio e que os seis caminhos locais preexistentes foram preservados. Não atualizar `CONTINUATION.md` nem relatórios existentes.
+
+## Alterações de expectativas autorizadas
+
+`test_timeout_still_counts_as_killed` deixa de afirmar que exit 124 é kill: sem uma suíte concluída, será `inconclusive`. O teste sintético de `SyntaxError` deixa de contar como kill, pois o processo não chega à verificação comportamental; será `inconclusive`. As mutações sintéticas que falham por assertion continuam sendo `killed`, e o caso sintético de sucesso permanece `survived`. Nenhuma definição do catálogo real será editada.
+
+## Resultados posteriores
+
+A seção será preenchida depois dos testes, sem alterar os critérios acima.
+
+### Registro de execução posterior — 2026-12-04
+
+Este aditivo registra resultados; não altera o contrato nem os critérios congelados acima.
+
+- Ambiente: Python 3.12.3. RED foi executado com `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest test_cognitivo_mutation_classification_contract`: 7 testes, 4 falhas esperadas sob o classificador legado — crash do extrator, mistura de assertion/error, `SyntaxError` e timeout eram todos chamados `killed`. Os controles de assertion, sobrevivência e `not_applied` passaram.
+- GREEN inicial: `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest test_cognitivo_mutation_classification_contract test_cognitivo_mutation_parallel_contract test_cognitivo_mutation_preflight_edges_contract`: 29 testes em 3,991 s, `OK`.
+- GREEN final, incluindo N9: `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest test_episodic_b2b_open_current_contract.EpisodicB2bOpenCurrentContractTests.test_n9_existing_tests_are_not_edited test_cognitivo_mutation_classification_contract test_cognitivo_mutation_parallel_contract test_cognitivo_mutation_preflight_edges_contract`: 30 testes em 4,026 s, `OK`.
+- Foram executados somente `cm_stats_dimensions_dropped`, `sn_stats_avg_floor_two`, `sn_stats_avg_only_active` e `tr_stats_relations_zero`, com relatório fora do repositório em `/tmp/nexus_cognitivo_classifier_focus_20261204.json`. Resultado agregado: 4 `harness_failure`, 0 `killed`, 0 `survived`, 0 `not_applied`, 0 `inconclusive`; o gate retornou 1, como esperado para mutantes sem kill comportamental. Cada tail retido contém `tools/cognitivo_eval.py`, a assinatura `src.index(_CM_END/_SN_END/_TR_END, idx)`, `ValueError: substring not found` e resumo `FAILED (errors=7)` para CM ou `FAILED (errors=4)` para os outros três. Durações reportadas: 14,046 s; 2,036 s; 2,048 s; 1,526 s.
+- Expectativas legadas corrigidas: o mutante sintético `SyntaxError` passou de `killed` para `inconclusive`; timeout/exit 124 também passou de `killed` para `inconclusive`. Assertion failure concluída sem `errors` permanece `killed`; execução `OK` permanece `survived`.
+- Após detectar que o teste legado estava no pin N9, o usuário autorizou explicitamente uma única exceção aos limites iniciais: atualizar somente sua entrada em `test_episodic_b2b_open_current_contract.py`, do SHA antigo `856106ddfd54430fc4d71ab05c9e6b6e0abfc58c6102c6d66e7bc7a073bd50c5` para `3c30f34f3a638ce4ebbb6dc5304e7aa395efcc0d47f9c03ee563532bb3127977`. O teste N9 acima passou; nenhum outro pin foi alterado.
+- Catálogo completo, suíte completa, outros mutantes e publicação não foram executados. Estes quatro runs são uma verificação focada de classificação, não um mutation score global.

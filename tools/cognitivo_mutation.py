@@ -2666,6 +2666,56 @@ def preflight_catalog(mutations: list[Mutation], root: Path) -> tuple[str, ...]:
     return tuple(errors)
 
 
+_UNITTEST_RAN = re.compile(r"(?m)^Ran \d+ tests? in \d+(?:\.\d+)?s\s*$")
+_UNITTEST_FAILED = re.compile(r"(?m)^FAILED \(([^()\r\n]+)\)\s*$")
+_UNITTEST_OK = re.compile(r"(?m)^OK(?: \([^()\r\n]*\))?\s*$")
+_UNITTEST_COUNT = re.compile(r"(failures|errors)=(\d+)")
+
+
+def _classify_test_result(exit_code: int, output: str) -> str:
+    """Classifica somente execuções completas com evidência explícita do unittest."""
+    if isinstance(exit_code, bool) or not isinstance(exit_code, int) or not isinstance(output, str):
+        return "inconclusive"
+    if exit_code == 124:
+        return "inconclusive"
+    if len(_UNITTEST_RAN.findall(output)) != 1:
+        return "inconclusive"
+
+    if exit_code == 0:
+        if len(_UNITTEST_OK.findall(output)) == 1 and not _UNITTEST_FAILED.search(output):
+            return "survived"
+        return "inconclusive"
+
+    failed_summaries = list(_UNITTEST_FAILED.finditer(output))
+    if len(failed_summaries) != 1:
+        return "inconclusive"
+    counts = {}
+    for field in failed_summaries[0].group(1).split(","):
+        match = re.fullmatch(r"(failures|errors|skipped)=([0-9]+)", field.strip())
+        if match is None or match.group(1) in counts:
+            return "inconclusive"
+        counts[match.group(1)] = int(match.group(2))
+    failures = counts.get("failures", 0)
+    errors = counts.get("errors", 0)
+
+    if failures > 0 and errors == 0:
+        return "killed"
+    extractor_signatures = (
+        "src.index(_CM_END, idx)",
+        "src.index(_SN_END, idx)",
+        "src.index(_TR_END, idx)",
+    )
+    if (
+        failures == 0
+        and errors > 0
+        and "tools/cognitivo_eval.py" in output
+        and any(signature in output for signature in extractor_signatures)
+        and "ValueError: substring not found" in output
+    ):
+        return "harness_failure"
+    return "inconclusive"
+
+
 def evaluate_mutation(workdir: Path, m: Mutation) -> dict:
     """Aplica o mutante na cópia `workdir`, roda seus testes e restaura o arquivo."""
     target = workdir / m.target
@@ -2676,17 +2726,17 @@ def evaluate_mutation(workdir: Path, m: Mutation) -> dict:
     target.write_text(original.replace(m.needle, m.replacement, 1), encoding="utf-8")
     started = time.time()
     try:
-        code, output = run_tests(workdir, m.tests)
+        code, output = run_tests(workdir, m.tests, full_output=True)
     finally:
         target.write_text(original, encoding="utf-8")
     return {
         "name": m.name,
         "target": m.target,
         "tests": list(m.tests),
-        "status": "killed" if code != 0 else "survived",
+        "status": _classify_test_result(code, output),
         "exit_code": code,
         "duration_seconds": round(time.time() - started, 3),
-        "output_tail": output,
+        "output_tail": output[-3000:],
     }
 
 
@@ -2744,6 +2794,8 @@ def main(argv: list[str] | None = None, *, mutations: list[Mutation] | None = No
         "killed": killed,
         "survived": sum(r["status"] == "survived" for r in results),
         "not_applied": sum(r["status"] == "not_applied" for r in results),
+        "harness_failure": sum(r["status"] == "harness_failure" for r in results),
+        "inconclusive": sum(r["status"] == "inconclusive" for r in results),
     }
     document = {"tool": "nexus-cognitivo-mutation", "mutations": results, "summary": summary}
     if shard is not None:
