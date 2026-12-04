@@ -7,6 +7,54 @@ tests: CURRENT_TESTS
 bandit_low: 139
 -->
 
+## Rodada — requeue recusa reason que não é str — 2026-12-03
+
+- **Base:** `908aad87c3d309c10a86fab89b76e3ef15d9ac67` (`origin/main`, conferido com `git rev-parse origin/main` depois de `git fetch origin main`). Branch `cursor/requeue-reason-type-1c29`. Agent-Id: `grok-bot`.
+- **Bloco `NEXUS-CURRENT-STATE`:** não reescrito. Continua `commit: HEAD`, `ci_run: CURRENT_RUN`, `tests: CURRENT_TESTS`, `bandit_low: 139`. `NEXUS_EVIDENCE.md`, `NEXUS_KNOWLEDGE.md` e `SECURITY_TRIAGE.md` não foram editados. `reality_audit.py` saiu 0 e `git diff --exit-code` de `AUDIT_REALITY_REPORT.md` e `audit_reality.json` ficou vazio. O núcleo continua 23011 linhas, 210 classes, 690 funções; os 20 módulos extraídos continuam 7453 linhas. `core/deferred_task_queue.py` não entra nessa soma: não tem o marcador de extração nas primeiras 16 linhas e não está em `core/cognitivo/`.
+- **Claim:** neste branch, `docs/agentes/CLAIMS.yaml`, agente `grok-bot`, `expira_em: 2026-12-06T06:00:00+00:00`. Arquivos: `core/deferred_task_queue.py`, `test_deferred_requeue_reason_contract.py`, `tools/targeted_mutation.py`, `CONTINUATION.md`. `bash tools/agente/claims_contrato.sh .` saiu 0: `OK: 1 claim(s) ativo(s), nenhum contrato de lista vazia`. `validar_registro.py --expirados aviso` saiu 0, só os dois avisos de versão 3.4.1 dos agentes Cursor. O claim permanece neste rascunho. A remoção do §9C.3 é o último commit antes de um merge; esta rodada não mescla.
+- **PRs abertas:** a API listou só a `#238` (Dependabot, `requirements-dev.txt`). Esse arquivo não entrou neste diff. O `CLAIMS.yaml` do head da `#238` ainda tem o claim da codificação preditiva, porque a branch saiu de `c96ec7c`, antes do `#239`. O diff da `#238` não altera `CLAIMS.yaml`. Tensão com a §9C.3: esse texto lista `CONTINUATION.md`. Esta seção é o handoff da §11.3; os arquivos de código deste item não estão naquela lista. PRs `#38–#50/#60`, `core/constitutional_brain.py`, `tools/cognitivo_mutation.py` e os itens `#233–#237` não foram editados.
+- **Fora deste diff:** workflows, lock, `requirements-dev.txt` e os `test_*.py` já pinados pelo N9. O contrato novo é `test_deferred_requeue_reason_contract.py`.
+
+### Fenômeno e hipóteses
+
+Em `908aad8`, `enqueue` rejeita `reason` que não é `str` com `ValueError`. `requeue` faz `task.last_reason = reason or task.last_reason` depois de achar a tarefa em voo. Sonda local, produção ainda a da base: `True`, `1`, `1.5`, `b"x"`, NaN e ±infinito devolvem `True` e gravam esse valor; `False`, `0`, `None`, `[]` e `{}` devolvem `True` e mantêm `"orig"`. Com `max_size=1` ocupado por outra tarefa, `requeue(task, True)` devolve `False`, grava `last_reason` `True`, tira a tarefa de voo e incrementa `discarded` de 0 para 1. O JSON do caso não cheio sai com `"last_reason":true`.
+
+RED, produção ainda a de `908aad8`: `PYTHONPATH=. NEXUS_AUDIT_DB=/tmp/nexus_audit_red.sqlite3 LC_ALL=C /tmp/nexus-ci/bin/python -m unittest -v test_deferred_requeue_reason_contract.py` saiu 1. 7 testes, 17 falhas, 1,070 s. Controles que passaram: texto, string vazia e subclasse de `str`; a segunda reinserção com texto continua `False`; o produto Hypothesis de `str`.
+
+- **H1.** Não-str já levantava `ValueError`, como no `enqueue`. Falsificada: as 17 falhas são `ValueError not raised`.
+- **H2.** Não-str falso é "sem razão nova", como `""`. Não adotada: o `enqueue` recusa esses valores e a string vazia já é a razão vazia.
+- **H3.** A tarefa não volta à fila e a fila cheia não descarta quando a razão é inválida. Falsificada na sonda: o não cheio devolve `True`; o cheio incrementa `discarded`.
+- **H4.** `str`, `""`, subclasse de `str` e a reinserção ignorada preservam o caminho já medido. Sobreviveu nos controles, antes e depois.
+- **H5.** Checar o tipo depois da decisão de descarte bastaria. Descartada no desenho: o `True` já gravava `last_reason` e a fila cheia já descartava. A checagem ficou em `requeue`, antes de `_requeue_status`.
+
+GREEN no mesmo contrato: 7 testes, saída 0. Junto de `test_deferred_enqueue_boundary_contract.py`, `test_deferred_task_queue.py`, `test_deferred_task_snapshot.py`, `test_deferred_task_properties.py` e `test_deferred_pressure_flag_contract.py`: 57 testes, 0,224 s, saída 0. O mutante novo `queue_requeue_reason_type` troca a guarda por `if False`. O needle de `queue_enqueue_reason_type` passou a incluir as linhas de `priority`, para continuar com uma ocorrência só. O catálogo saiu `declared 94, applicable 94, killed 94, survived 0, not_applied 0`, score 100, saída 0.
+
+### Gates neste ambiente
+
+Python 3.12.3 em `/tmp/nexus-ci` (`pip install --require-hashes -r requirements-ci.lock`). Não há `python3.11` neste ambiente; o CI usa 3.11. Ruff 0.17.6, Bandit 1.9.4, Coverage 7.17.5, Hypothesis 6.170.17. `PYTHONPATH=.`. `NEXUS_AUDIT_DB` fora do repo. `LC_ALL=C`.
+
+- Ruff e `compileall` dos caminhos do workflow: saída 0. `git diff --check`: saída 0.
+- Suíte `coverage run --branch -m unittest discover -p 'test_*.py'`: 1778 testes, 194,595 s, saída 0, `OK (expected failures=5)`. Demo `coverage run --append --branch core/constitutional_brain.py` com `NEXUS_INTEGRATED_SUMMARY=/tmp/integrated.json`: saída 0. O resumo tem `result` passed, `skipped` `['0']`, `duplicates` `[]`, `missing` `[]`, `unexpected` `[]`, `conflicting` `[]`. O banner do demo não é evidência de capacidade. Pisos: total 84%, fila 97%, VRAM 95%, temporal 94%, Vita 81%, núcleo 72%, `core/cognitivo/*` 98%. Todos os `--fail-under` saíram 0. As linhas sem cobertura da fila continuam 74, 161, 173, 239, 287 e 348–349; a guarda nova não está nessa lista.
+- Bandit na árvore `/tmp/nexus-main` de `908aad8`, comando `bandit -r core vita tools -f json -o /tmp/base.json`: 139 LOW, 0 MEDIUM, 0 HIGH, saída 1 pelos LOW. No branch, `bandit -r core vita tools -b /tmp/base.json -f json`: 0 achados novos, saída 0. Totais continuam 139 LOW, 0 MEDIUM, 0 HIGH. `security_triage.py /tmp/bandit-full.json SECURITY_TRIAGE.md --check`: saída 0.
+- `predeleg.sh HEAD origin/main`: `OK: sem conflito`, saída 0. `LC_ALL=C bash tools/agente/replay/run_replay.sh`: 38 executados, saída 0.
+- **Não verificado:** actionlint, zizmor, Python 3.11/3.13 e o CI hospedado. `consume` chama `_requeue_status` direto, sem `reason` do chamador; a guarda não está nesse caminho. A string vazia continua preservando `last_reason`. Subclasse de `str` continua aceita, como no `enqueue`. Não há relógio injetável: `created_at` segue `time()`.
+
+## Rodada — remoção do claim vazado do grok-bot — 2026-12-03
+
+- **Base:** `c96ec7ca49c313ea9150ec35ee0043828824e9d1` (`origin/main`, conferido com `git rev-parse origin/main` depois de `git fetch origin main`). Branch `cursor/remove-claim-vazado-grok-bot-3f0f`. Agent-Id: `cursor-grok-4-7`.
+- **Bloco `NEXUS-CURRENT-STATE`:** não reescrito. Continua `commit: HEAD`, `ci_run: CURRENT_RUN`, `tests: CURRENT_TESTS`, `bandit_low: 139`. `NEXUS_EVIDENCE.md`, `NEXUS_KNOWLEDGE.md` e `SECURITY_TRIAGE.md` não foram editados.
+- **Fato:** nesse commit, `docs/agentes/CLAIMS.yaml` tinha um claim de `grok-bot` (tarefa da codificação preditiva, `expira_em: 2026-12-04T18:00:00+00:00`). `git show eb1441b^:docs/agentes/CLAIMS.yaml` (`19fa09dc`, pai do merge `#233`) termina em `claims: []`. `git show --stat eb1441b -- docs/agentes/CLAIMS.yaml` registra +11/−1. `git log -- docs/agentes/CLAIMS.yaml` não tem commit depois de `eb1441b` nessa trilha.
+- **PRs abertas:** a API listou só a `#238` (Dependabot, não é rascunho). `git diff --name-only` entre o merge-base com `origin/main` e `origin/pr/238` lista só `requirements-dev.txt`. `git show origin/pr/238:docs/agentes/CLAIMS.yaml` repete o claim da `main`. Esse arquivo não entrou neste diff.
+- **Claim novo:** não foi criado. O pedido desta rodada autoriza a remoção e proíbe claim novo. Tensão declarada com a §9C.2, que pede abrir claim antes de começar: um claim neste branch repetiria o vazamento que a rodada existe para tirar da `main`.
+- **Antes da edição**, no working tree de `c96ec7c`: `bash tools/agente/claims_contrato.sh .` saiu 0, stdout `OK: 1 claim(s) ativo(s), nenhum contrato de lista vazia`. `rg -l CLAIMS.yaml test_*.py` listou cinco arquivos. `PYTHONPATH=. NEXUS_AUDIT_DB=/tmp/nexus_audit_claims_antes.sqlite3 LC_ALL=C python3 -m unittest` desses cinco saiu 0: 79 testes, 0,653 s, `OK`. Python 3.12.3 do sistema. Não há `python3.11` neste ambiente.
+- **Depois da edição** (`claims: []`; comentários e `schema_version: 1` iguais): o mesmo `claims_contrato.sh` saiu 0, stdout `OK: sem claims ativos`. Os mesmos cinco módulos, com `NEXUS_AUDIT_DB=/tmp/nexus_audit_claims_depois.sqlite3`, saíram 0: 79 testes, 0,691 s, `OK`. `PYTHONPATH=. python3 tools/agente/validar_registro.py --expirados aviso` saiu 0, só os dois avisos de versão 3.4.1 de `cursor-grok-4-7` e `cursor-grok-4-7-il`.
+- **Guarda de artefatos:** `PY=/tmp/nexus-ci/bin/python bash tools/agente/artefatos_drift.sh .` saiu 0. Venv com Bandit 1.9.4 e PyYAML 6.0.3, Python 3.12.3. Sem linha `DRIFT:`. `PY=/tmp/nexus-ci/bin/python bash tools/agente/claims_contrato.sh .` saiu 0, stdout `OK: sem claims ativos`.
+- **Interpretação:** no arquivo local não há claim ativo. Os testes que citam `CLAIMS.yaml` já passavam com o claim presente; a saída 8 do guarda não ocorreu neste checkout, porque nenhum `test_*.py` casa o regex de lista vazia. A remoção cumpre a §9C.3 na `main`. Não é evidência de capacidade.
+- **Hipóteses:** H1, o claim ainda estava na `main` — sobrevive no estado medido antes da edição. H2, o merge `#233` o introduziu e nada posterior o tirou — sobrevive (`eb1441b` é o último commit do arquivo). H3, outra PR aberta editava `CLAIMS.yaml` — não sobrevive (só `requirements-dev.txt` na `#238`). H4, esvaziar a lista quebraria os cinco módulos — não sobrevive (79 testes, saída 0). H5, o guarda sairia 8 com o claim — não sobrevive neste checkout (saída 0 com 1 claim).
+- **Limitações:** o registro de `cursor-grok-4-7` não lista `docs/agentes/CLAIMS.yaml` no escopo e segue com aceite 3.4.1; o registro não foi editado. A `#238` não foi rebaseada, comentada nem fechada. Suíte completa, mutação, cobertura, actionlint e zizmor não foram reexecutados.
+- **Não verificado:** CI hospedado, Python 3.11/3.13, e se a `#238` vai herdar `claims: []` depois que esta branch entrar na `main`.
+- **Próximo passo:** PR rascunho contra `main`, sem marcar pronto e sem merge.
+
 ## Rodada — generate_prediction e precision_weighting falham fechado — 2026-12-02
 
 - **Base:** `a33d1402a011928f96c543a0076a167466f15efb` (`origin/main`, CI verde na abertura desta rodada). Branch `cursor/predictive-level-weight-eda8`. Agent-Id: `grok-bot`.

@@ -108,6 +108,8 @@ class DeferredTaskQueue:
 
     def requeue(self, task: DeferredTask, reason: str = "") -> bool:
         """Reinsere uma tarefa em voo no máximo uma vez e sem exceder a capacidade."""
+        if not isinstance(reason, str):
+            raise ValueError("reason deve ser string")
         return self._requeue_status(task, reason) == "queued"
 
     def consume(self, processor, max_batch: int = 1, pressure_critical: bool = False, on_success=None, on_failure=None, on_discard=None) -> Dict[str, Any]:
