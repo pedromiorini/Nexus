@@ -42,3 +42,24 @@ P-origem-225	pin	0187f87 test_agent_pr79_composition_contract.py	4
 P-anterior-228	pin	d7ac1fd test_counterfactual_s2_fallback_veto_key_contract.py	0
 P-anterior-227-prod	pin	01d9886 core/cognitivo/counterfactual.py	0
 P-incompat-ausente	pin	01d9886 arquivo_inexistente.py	3
+# 2026-12-02: claim do grok-bot entrou na main pela #233 (head a8d7a1f, merge eb1441b); §9C.3 pede remoção no último commit
+S-origem-233-head	saida	a8d7a1f grok-bot	5
+S-origem-233-merge	saida	eb1441b grok-bot	5
+S-origem-main-1202	saida	c96ec7c grok-bot	5
+S-origem-200-meio	saida	fb5d47c grok-bot	5
+S-anterior-198	saida	7d0b950 grok-bot	0
+S-anterior-199	saida	c5d701d grok-bot	0
+S-anterior-200	saida	3d32d19 grok-bot	0
+S-anterior-201	saida	ba86327 grok-bot	0
+S-anterior-202	saida	c410449 grok-bot	0
+S-anterior-main-a33d140	saida	a33d140 grok-bot	0
+# S-anterior-main-61e4cc8 do criterio original era premissa errada: 61e4cc8 descende de eb1441b e tem o claim -> 5
+S-origem-main-61e4cc8	saida	61e4cc8 grok-bot	5
+S-incompat-outro-agente	saida	d6b9fad grok-bot	0
+S-incompat-ausente	saida	/tmp/nao-existe-claim-1203 grok-bot	3
+S-incompat-yaml	saida	fixtures/claim-yaml-invalido grok-bot	3
+# 2026-12-03: #240 entregue (head 69de0fb, CI verde 47052853459) ainda com claim do grok-bot; removido em 4987a47 apos autorizacao extra
+S-origem-240-head	saida	69de0fb grok-bot	5
+S-anterior-240-merge-head	saida	4987a47 grok-bot	0
+S-anterior-main-a1d9294	saida	a1d9294 grok-bot	0
+S-anterior-239	saida	908aad8 grok-bot	0
