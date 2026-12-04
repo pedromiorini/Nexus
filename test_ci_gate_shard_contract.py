@@ -128,15 +128,17 @@ class ShardedRunsAreEquivalent(unittest.TestCase):
     def test_union_of_four_shards_equals_unsharded_run(self):
         code, whole = self.run_main(["--jobs", "2"])
         order = {m.name: i for i, m in enumerate(valid_synthetic_catalog())}
-        merged, codes = [], []
+        merged, codes, statuses = [], [], []
         for k in (1, 2, 3, 4):
             c, data = self.run_main(["--jobs", "2", "--shard", f"{k}/4"])
             codes.append(c)
+            statuses.append([result["status"] for result in data["mutations"]])
             merged.extend(data["mutations"])
         merged.sort(key=lambda r: order[r["name"]])
         self.assertEqual(norm(merged), norm(whole["mutations"]))
         self.assertEqual(code, 1)
-        self.assertEqual(codes, [0, 1, 0, 0])  # só a fatia 2 contém um mutante sobrevivente
+        self.assertEqual(codes, [0, 1, 1, 0])
+        self.assertEqual(statuses, [["killed"], ["survived"], ["inconclusive"], ["killed"]])
 
     def test_one_of_one_matches_unsharded(self):
         code, whole = self.run_main(["--jobs", "2"])
