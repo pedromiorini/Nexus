@@ -644,6 +644,42 @@ class MutationClassificationContract(unittest.TestCase):
                 "errors=1",
                 1,
             ),
+            (
+                "p1c_cmp_nonmapping_accepted",
+                cm.P1C_TESTS,
+                "ERROR: test_custom_and_disabled_vetoes_and_no_mutation "
+                "(test_mcts_p1c_contract.B1AllowedFuturesTests."
+                "test_custom_and_disabled_vetoes_and_no_mutation)",
+                'Traceback (most recent call last):\n'
+                '  File "/tmp/tree/test_mcts_p1c_contract.py", line 131, in test_custom_and_disabled_vetoes_and_no_mutation\n'
+                '    _compare(sequences, vetoes=["IGNORE_ALERT"])\n'
+                '  File "/tmp/tree/test_mcts_p1c_contract.py", line 43, in _compare\n'
+                '    return mp.compare_allowed_futures(_wm(), sequences, **kwargs)\n'
+                '  File "/tmp/tree/core/cognitivo/mcts_planner.py", line 49, in _veto_table\n'
+                '    for name, reason in vetoes.items():\n'
+                'AttributeError: \'list\' object has no attribute \'items\'',
+                (),
+                "errors=1",
+                1,
+            ),
+            (
+                "scm_cf_observation_type_unchecked",
+                cm.SCM_CF_TESTS,
+                "ERROR: test_n5_wrong_types "
+                "(test_scm_counterfactual_contract.NegativeInputTests.test_n5_wrong_types)",
+                'Traceback (most recent call last):\n'
+                '  File "/tmp/tree/test_scm_counterfactual_contract.py", line 328, in test_n5_wrong_types\n'
+                '    scm().counterfactual_outcome(["system_status"], [], [])\n'
+                '  File "/tmp/tree/core/cognitivo/scm_counterfactual.py", line 161, in counterfactual_outcome\n'
+                '    evidence = _canonical_observation(observed)\n'
+                '  File "/tmp/tree/core/cognitivo/scm_counterfactual.py", line 95, in _canonical_observation\n'
+                '    for key, value in observed.items():\n'
+                '                      ^^^^^^^^^^^^^\n'
+                'AttributeError: \'list\' object has no attribute \'items\'',
+                (),
+                "errors=1",
+                1,
+            ),
         )
 
     def mcts_goal_type_error_output(
@@ -928,6 +964,66 @@ class MutationClassificationContract(unittest.TestCase):
                     cm._classify_test_result(1, candidate, mutation_name, mutation_tests),
                     "inconclusive",
                 )
+
+    def test_p1c_and_scm_type_errors_require_exact_contract_evidence(self):
+        cases = {
+            case[0]: case
+            for case in self.confirmed_mutation_signature_cases()
+            if case[0]
+            in {"p1c_cmp_nonmapping_accepted", "scm_cf_observation_type_unchecked"}
+        }
+        unrelated_error = (
+            "ERROR: test_unrelated (test_unrelated.Contract.test_unrelated)",
+            "Traceback (most recent call last):\nRuntimeError: unrelated",
+        )
+
+        for name, tests, header, details, _, _, _ in cases.values():
+            with self.subTest(mutation=name):
+                exact = self.completed_failure_output(((header, details),), "errors=1", ran=1)
+                if name == "p1c_cmp_nonmapping_accepted":
+                    changed_argument = '_compare(sequences, vetoes={"IGNORE_ALERT": "x"})'
+                    changed_frame = "in _other_helper"
+                    original_frame = "in _veto_table"
+                else:
+                    changed_argument = 'scm().counterfactual_outcome(["system_status"], {}, [])'
+                    changed_frame = "in _other_helper"
+                    original_frame = "in _canonical_observation"
+
+                controls = (
+                    ("wrong mutation", exact, "sc_declare_accepts_non_dict", tests),
+                    ("wrong test list", exact, name, ("test_unrelated.py",)),
+                    ("different test", exact.replace("test_n5_wrong_types", "test_other")
+                     if name == "scm_cf_observation_type_unchecked"
+                     else exact.replace("test_custom_and_disabled_vetoes_and_no_mutation", "test_other"),
+                     name, tests),
+                    ("different argument", exact.replace(
+                        '_compare(sequences, vetoes=["IGNORE_ALERT"])'
+                        if name == "p1c_cmp_nonmapping_accepted"
+                        else 'scm().counterfactual_outcome(["system_status"], [], [])',
+                        changed_argument,
+                    ), name, tests),
+                    ("different frame", exact.replace(original_frame, changed_frame), name, tests),
+                    ("different exception", exact.replace(
+                        "AttributeError: 'list' object has no attribute 'items'",
+                        "TypeError: invalid mapping",
+                    ), name, tests),
+                    (
+                        "additional unrelated error",
+                        self.completed_failure_output(
+                            ((header, details), unrelated_error), "errors=2", ran=2
+                        ),
+                        name,
+                        tests,
+                    ),
+                )
+                for label, candidate, mutation_name, mutation_tests in controls:
+                    with self.subTest(mutation=name, control=label):
+                        self.assertEqual(
+                            cm._classify_test_result(
+                                1, candidate, mutation_name, mutation_tests
+                            ),
+                            "inconclusive",
+                        )
 
     def test_known_signature_rejects_nearby_mutant_test_and_failure_controls(self):
         name, tests, header, details, _, _, _ = self.confirmed_mutation_signature_cases()[3]

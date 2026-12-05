@@ -2687,6 +2687,14 @@ _SC_DECLARE_EFFECTS_FRAME = re.compile(
     r'(?m)^\s+File "[^"\r\n]*/core/cognitivo/causal_world_model\.py", '
     r"line [0-9]+, in declare_intervention\s*$"
 )
+_P1C_VETO_TABLE_FRAME = re.compile(
+    r'(?m)^\s+File "[^"\r\n]*/core/cognitivo/mcts_planner\.py", '
+    r"line [0-9]+, in _veto_table\s*$"
+)
+_SCM_CF_CANONICAL_OBSERVATION_FRAME = re.compile(
+    r'(?m)^\s+File "[^"\r\n]*/core/cognitivo/scm_counterfactual\.py", '
+    r"line [0-9]+, in _canonical_observation\s*$"
+)
 _CF_EXPLICIT_KWARGS_FRAME = re.compile(
     r'(?m)^\s+File "[^"\r\n]*/core/cognitivo/counterfactual\.py", '
     r"line [0-9]+, in explore_what_if\s*$"
@@ -2771,6 +2779,37 @@ _MUTATION_FAILURE_SIGNATURES = {
                 'cr.declare_intervention("A", [])',
                 _SC_DECLARE_EFFECTS_FRAME,
                 "for key, value in effects.items():",
+                terminal="AttributeError: 'list' object has no attribute 'items'",
+            ),
+        ),
+    ),
+    "p1c_cmp_nonmapping_accepted": (
+        P1C_TESTS,
+        (
+            _signature_event(
+                "ERROR",
+                "ERROR: test_custom_and_disabled_vetoes_and_no_mutation "
+                "(test_mcts_p1c_contract.B1AllowedFuturesTests."
+                "test_custom_and_disabled_vetoes_and_no_mutation)",
+                "Traceback (most recent call last):",
+                '_compare(sequences, vetoes=["IGNORE_ALERT"])',
+                _P1C_VETO_TABLE_FRAME,
+                "for name, reason in vetoes.items():",
+                terminal="AttributeError: 'list' object has no attribute 'items'",
+            ),
+        ),
+    ),
+    "scm_cf_observation_type_unchecked": (
+        SCM_CF_TESTS,
+        (
+            _signature_event(
+                "ERROR",
+                "ERROR: test_n5_wrong_types "
+                "(test_scm_counterfactual_contract.NegativeInputTests.test_n5_wrong_types)",
+                "Traceback (most recent call last):",
+                'scm().counterfactual_outcome(["system_status"], [], [])',
+                _SCM_CF_CANONICAL_OBSERVATION_FRAME,
+                "for key, value in observed.items():",
                 terminal="AttributeError: 'list' object has no attribute 'items'",
             ),
         ),
@@ -3148,6 +3187,8 @@ _MUTATION_FAILURE_SIGNATURES = {
 
 _MUTATION_EXACT_COUNTS = {
     "sc_declare_accepts_non_dict": {"failures": 0, "errors": 1},
+    "p1c_cmp_nonmapping_accepted": {"failures": 0, "errors": 1},
+    "scm_cf_observation_type_unchecked": {"failures": 0, "errors": 1},
     "mcts_guard_goal_type": {"failures": 0, "errors": 1},
     "cf_explicit_kwargs_ignored": {"failures": 0, "errors": 7},
 }
@@ -3155,6 +3196,8 @@ _MUTATION_EXACT_COUNTS = {
 _MUTATION_ALL_EVENTS_MUST_MATCH = frozenset(
     {
         "sc_declare_accepts_non_dict",
+        "p1c_cmp_nonmapping_accepted",
+        "scm_cf_observation_type_unchecked",
         "predictive_module_pulls_monolith",
         "cm_module_pulls_monolith",
         "tr_module_pulls_monolith",
