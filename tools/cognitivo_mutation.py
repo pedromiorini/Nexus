@@ -546,8 +546,8 @@ MUTATIONS = [
              "return 1.0  # mutant: ignore overlap",
              tests=CF_TESTS),
     Mutation("cf_explicit_kwargs_ignored", COUNTERFACTUAL,
-             "situation is not None and intervention is not None",
-             "False  # mutant: ignore explicit API",
+             "if situation is not None and intervention is not None:",
+             "if False:  # mutant: ignore explicit API",
              tests=CF_TESTS),
     Mutation("cf_explicit_swaps_sit_inter", COUNTERFACTUAL,
              "sit, inter = situation, intervention",
@@ -2672,7 +2672,7 @@ _UNITTEST_FAILED = re.compile(r"(?m)^FAILED \(([^()\r\n]+)\)\s*$")
 _UNITTEST_OK = re.compile(r"(?m)^OK(?: \(([^()\r\n]*)\))?\s*$")
 _UNITTEST_OK_LINE = re.compile(r"(?m)^OK(?:\b.*)?$")
 _UNITTEST_FAILED_LINE = re.compile(r"(?m)^FAILED.*$")
-_UNITTEST_EVENT = re.compile(r"(?m)^(FAIL|ERROR):[^\r\n]*$")
+_UNITTEST_EVENT = re.compile(r"(?m)^(FAIL|ERROR|UNEXPECTED SUCCESS):[^\r\n]*$")
 _MCTS_GOAL_TYPE_ERROR_HEADER = (
     "ERROR: test_non_string_goal_rejected "
     "(test_mcts_planner_input_contract.MCTSPlannerPlanContractTests.test_non_string_goal_rejected)"
@@ -2682,6 +2682,13 @@ _MCTS_GOAL_TYPE_FRAME = re.compile(
     r"line [0-9]+, in _get_initial_state\s*$"
 )
 _MCTS_GOAL_TYPE_EXCEPTION = "AttributeError: 'int' object has no attribute 'lower'"
+_CF_EXPLICIT_KWARGS_FRAME = re.compile(
+    r'(?m)^\s+File "[^"\r\n]*/core/cognitivo/counterfactual\.py", '
+    r"line [0-9]+, in explore_what_if\s*$"
+)
+_CF_EXPLICIT_KWARGS_EXCEPTION = (
+    "TypeError: explore_what_if requires question= or both situation= and intervention="
+)
 _DECISION_CYCLE_FRAME = re.compile(
     r'(?m)^\s+File "[^"\r\n]*/core/cognitivo/decision_cycle\.py", '
     r"line [0-9]+, in _decide\s*$"
@@ -2700,8 +2707,51 @@ _VETO_HASH_FRAME = re.compile(
 )
 
 
-def _signature_event(kind: str, header: str, *markers: str | re.Pattern, terminal: str | None = None):
+def _signature_event(
+    kind: str,
+    header: str | re.Pattern[str],
+    *markers: str | re.Pattern,
+    terminal: str | re.Pattern[str] | None = None,
+):
     return kind, header, markers, terminal
+
+
+def _test_event_header(kind: str, test_module: str, test_classes: tuple[str, ...]) -> re.Pattern:
+    classes = "|".join(re.escape(test_class) for test_class in test_classes)
+    return re.compile(
+        rf"{kind}: [^\r\n]+ \({re.escape(test_module)}\.(?:{classes})\."
+        rf"[A-Za-z_][A-Za-z0-9_]*\)(?: \([^\r\n]*\))?"
+    )
+
+
+def _module_import_cycle_signature(
+    kind: str,
+    test_module: str,
+    test_classes: tuple[str, ...],
+    module_name: str,
+    imported_name: str,
+    reexport: str,
+    *,
+    wrapper: str | None = None,
+):
+    markers = []
+    if wrapper is not None:
+        markers.append(wrapper)
+    expected_exception = (
+        f"ImportError: cannot import name '{imported_name}' from partially initialized module "
+        f"'{module_name}' (most likely due to a circular import)"
+    )
+    markers.extend((reexport, expected_exception))
+    module_source = re.escape(module_name.replace(".", "/") + ".py")
+    terminal = re.compile(
+        rf"{re.escape(expected_exception)}(?: \([^\r\n()]*{module_source}\))?"
+    )
+    return _signature_event(
+        kind,
+        _test_event_header(kind, test_module, test_classes),
+        *markers,
+        terminal=terminal,
+    )
 
 
 _MUTATION_FAILURE_SIGNATURES = {
@@ -2890,11 +2940,207 @@ _MUTATION_FAILURE_SIGNATURES = {
             ),
         ),
     ),
+    "predictive_module_pulls_monolith": (
+        ("test_predictive_coding_extraction_contract.py",),
+        (
+            _module_import_cycle_signature(
+                "ERROR",
+                "test_predictive_coding_extraction_contract",
+                ("PredictiveCodingExtractionContractTests",),
+                "core.cognitivo.predictive_coding",
+                "Prediction",
+                "from core.cognitivo.predictive_coding import Prediction, PredictionError, "
+                "RealPredictiveCodingSystem",
+            ),
+        ),
+    ),
+    "cm_module_pulls_monolith": (
+        ("test_contextual_memory_contract.py",),
+        (
+            _module_import_cycle_signature(
+                "ERROR",
+                "test_contextual_memory_contract",
+                (
+                    "ContextualMemoryExtractionContractTests",
+                    "ContextualMemoryFixContractTests",
+                    "ContextualMemoryHarnessNegativeContractTests",
+                ),
+                "core.cognitivo.contextual_memory",
+                "ContextEncoder",
+                "from core.cognitivo.contextual_memory import (",
+                wrapper=(
+                    "RuntimeError: subprocesso falhou "
+                    "(core.cognitivo.contextual_memory, seed 101)"
+                ),
+            ),
+            _module_import_cycle_signature(
+                "FAIL",
+                "test_contextual_memory_contract",
+                ("ContextualMemoryFixContractTests",),
+                "core.cognitivo.contextual_memory",
+                "ContextEncoder",
+                "from core.cognitivo.contextual_memory import (",
+            ),
+            _signature_event(
+                "FAIL",
+                "FAIL: test_module_imports_without_numpy_vita_or_monolith "
+                "(test_contextual_memory_contract.ContextualMemoryExtractionContractTests."
+                "test_module_imports_without_numpy_vita_or_monolith)",
+                "self.assertEqual(proc.returncode, 0, proc.stderr)",
+                'File "<string>", line 7, in find_spec',
+                "ImportError: blocked dependency: core.constitutional_brain",
+                terminal="ImportError: blocked dependency: core.constitutional_brain",
+            ),
+        ),
+    ),
+    "tr_module_pulls_monolith": (
+        ("test_temporal_reasoning_contract.py",),
+        (
+            _module_import_cycle_signature(
+                "ERROR",
+                "test_temporal_reasoning_contract",
+                (
+                    "TemporalReasoningExtractionContractTests",
+                    "TemporalReasoningHarnessNegativeContractTests",
+                ),
+                "core.cognitivo.temporal_reasoning",
+                "RealTemporalReasoningEngine",
+                "from core.cognitivo.temporal_reasoning import (",
+                wrapper=(
+                    "RuntimeError: subprocesso falhou "
+                    "(core.cognitivo.temporal_reasoning, seed 101)"
+                ),
+            ),
+            _signature_event(
+                "FAIL",
+                "FAIL: test_module_imports_without_numpy_vita_or_monolith "
+                "(test_temporal_reasoning_contract.TemporalReasoningExtractionContractTests."
+                "test_module_imports_without_numpy_vita_or_monolith)",
+                "self.assertEqual(proc.returncode, 0, proc.stderr)",
+                'File "<string>", line 7, in find_spec',
+                "ImportError: blocked dependency: core.constitutional_brain",
+                terminal="ImportError: blocked dependency: core.constitutional_brain",
+            ),
+        ),
+    ),
+    "episodic_module_pulls_monolith": (
+        ("test_episodic_memory_extraction_contract.py",),
+        (
+            _module_import_cycle_signature(
+                "ERROR",
+                "test_episodic_memory_extraction_contract",
+                ("EpisodicMemoryExtractionContractTests",),
+                "core.cognitivo.episodic_memory",
+                "Episode",
+                "from core.cognitivo.episodic_memory import Episode, RealEpisodicMemory",
+            ),
+        ),
+    ),
+    "mcts_module_pulls_monolith": (
+        ("test_mcts_planner_extraction_contract.py",),
+        (
+            _module_import_cycle_signature(
+                "ERROR",
+                "test_mcts_planner_extraction_contract",
+                ("MCTSPlannerExtractionContractTests",),
+                "core.cognitivo.mcts_planner",
+                "DEFAULT_VETOES",
+                "from core.cognitivo.mcts_planner import (",
+            ),
+        ),
+    ),
+    "cf_explicit_kwargs_ignored": (
+        CF_TESTS,
+        (
+            _signature_event(
+                "ERROR",
+                "ERROR: test_explicit_api_preserves_situation "
+                "(test_counterfactual_gap3_contract.CounterfactualGap3ContractTests."
+                "test_explicit_api_preserves_situation) (sit='during the outage', inter='we had patched')",
+                "Traceback (most recent call last):",
+                "out = eng.explore_what_if(situation=sit, intervention=inter)",
+                _CF_EXPLICIT_KWARGS_FRAME,
+                terminal=_CF_EXPLICIT_KWARGS_EXCEPTION,
+            ),
+            _signature_event(
+                "ERROR",
+                "ERROR: test_explicit_api_preserves_situation "
+                "(test_counterfactual_gap3_contract.CounterfactualGap3ContractTests."
+                "test_explicit_api_preserves_situation) (sit='on host db-1', inter='isolate the host')",
+                "Traceback (most recent call last):",
+                "out = eng.explore_what_if(situation=sit, intervention=inter)",
+                _CF_EXPLICIT_KWARGS_FRAME,
+                terminal=_CF_EXPLICIT_KWARGS_EXCEPTION,
+            ),
+            _signature_event(
+                "ERROR",
+                "ERROR: test_explicit_api_preserves_situation "
+                "(test_counterfactual_gap3_contract.CounterfactualGap3ContractTests."
+                "test_explicit_api_preserves_situation) (sit='system vulnerable', inter='apply patch')",
+                "Traceback (most recent call last):",
+                "out = eng.explore_what_if(situation=sit, intervention=inter)",
+                _CF_EXPLICIT_KWARGS_FRAME,
+                terminal=_CF_EXPLICIT_KWARGS_EXCEPTION,
+            ),
+            _signature_event(
+                "ERROR",
+                "ERROR: test_explicit_api_preserves_situation "
+                "(test_counterfactual_gap3_contract.CounterfactualGap3ContractTests."
+                "test_explicit_api_preserves_situation) (sit='alarm firing', inter='rollback')",
+                "Traceback (most recent call last):",
+                "out = eng.explore_what_if(situation=sit, intervention=inter)",
+                _CF_EXPLICIT_KWARGS_FRAME,
+                terminal=_CF_EXPLICIT_KWARGS_EXCEPTION,
+            ),
+            _signature_event(
+                "ERROR",
+                "ERROR: test_dict_sequence_and_explicit_what_if "
+                "(test_counterfactual_planner_contract.CounterfactualPlannerContractTests."
+                "test_dict_sequence_and_explicit_what_if)",
+                "Traceback (most recent call last):",
+                'out = eng.explore_what_if(situation="during the outage", intervention="we had patched")',
+                _CF_EXPLICIT_KWARGS_FRAME,
+                terminal=_CF_EXPLICIT_KWARGS_EXCEPTION,
+            ),
+            _signature_event(
+                "ERROR",
+                "ERROR: test_real_mcts_planner_is_called_on_the_documented_path "
+                "(test_counterfactual_planner_contract.CounterfactualPlannerContractTests."
+                "test_real_mcts_planner_is_called_on_the_documented_path)",
+                "Traceback (most recent call last):",
+                'sc = eng.explore_what_if(situation="system vulnerable", intervention="APPLY_PATCH")',
+                _CF_EXPLICIT_KWARGS_FRAME,
+                terminal=_CF_EXPLICIT_KWARGS_EXCEPTION,
+            ),
+            _signature_event(
+                "ERROR",
+                "ERROR: test_explore_what_if_preserves_intervention "
+                "(test_counterfactual_dox_contract.CounterfactualDoContractTests."
+                "test_explore_what_if_preserves_intervention)",
+                "Traceback (most recent call last):",
+                'out = eng.explore_what_if(situation="system vulnerable", intervention="APPLY_PATCH")',
+                _CF_EXPLICIT_KWARGS_FRAME,
+                terminal=_CF_EXPLICIT_KWARGS_EXCEPTION,
+            ),
+        ),
+    ),
 }
 
 _MUTATION_EXACT_COUNTS = {
     "mcts_guard_goal_type": {"failures": 0, "errors": 1},
+    "cf_explicit_kwargs_ignored": {"failures": 0, "errors": 7},
 }
+
+_MUTATION_ALL_EVENTS_MUST_MATCH = frozenset(
+    {
+        "predictive_module_pulls_monolith",
+        "cm_module_pulls_monolith",
+        "tr_module_pulls_monolith",
+        "episodic_module_pulls_monolith",
+        "mcts_module_pulls_monolith",
+        "cf_explicit_kwargs_ignored",
+    }
+)
 
 _HARNESS_FAILURE_SIGNATURES = {
     "cm_stats_dimensions_dropped": (
@@ -2997,7 +3243,12 @@ def _unittest_event_blocks(output: str, ran_start: int):
 def _signature_event_matches(block, signature) -> bool:
     _, header, _, _ = signature
     _, actual_header, _ = block
-    return actual_header == header and _signature_event_family_matches(block, signature)
+    header_matches = (
+        actual_header == header
+        if isinstance(header, str)
+        else header.fullmatch(actual_header) is not None
+    )
+    return header_matches and _signature_event_family_matches(block, signature)
 
 
 def _signature_event_family_matches(block, signature) -> bool:
@@ -3017,7 +3268,22 @@ def _signature_event_family_matches(block, signature) -> bool:
             for line in details.splitlines()
             if line.strip() and re.fullmatch(r"[-=]{5,}", line.strip()) is None
         ]
-        if not final_lines or final_lines[-1] != terminal or details.count(terminal) != 1:
+        if isinstance(terminal, str):
+            terminal_valid = (
+                bool(final_lines)
+                and final_lines[-1] == terminal
+                and details.count(terminal) == 1
+            )
+        else:
+            terminal_matches = [
+                line for line in final_lines if terminal.fullmatch(line) is not None
+            ]
+            terminal_valid = (
+                bool(final_lines)
+                and len(terminal_matches) == 1
+                and final_lines[-1] == terminal_matches[0]
+            )
+        if not terminal_valid:
             return False
     return True
 
@@ -3041,7 +3307,12 @@ def _unittest_event_counts_match(output: str, ran_start: int, counts: dict[str, 
         return False
     failures = sum(event.group(1) == "FAIL" for event in events)
     errors = sum(event.group(1) == "ERROR" for event in events)
-    return failures == counts.get("failures", 0) and errors == counts.get("errors", 0)
+    unexpected_successes = sum(event.group(1) == "UNEXPECTED SUCCESS" for event in events)
+    return (
+        failures == counts.get("failures", 0)
+        and errors == counts.get("errors", 0)
+        and unexpected_successes == counts.get("unexpected successes", 0)
+    )
 
 
 def _classify_test_result(
@@ -3096,7 +3367,10 @@ def _classify_test_result(
         return "inconclusive"
     counts = {}
     for field in failed_summaries[0].group(1).split(","):
-        match = re.fullmatch(r"(failures|errors|skipped|expected failures)=([0-9]+)", field.strip())
+        match = re.fullmatch(
+            r"(failures|errors|skipped|expected failures|unexpected successes)=([0-9]+)",
+            field.strip(),
+        )
         if match is None or match.group(1) in counts:
             return "inconclusive"
         try:
@@ -3111,12 +3385,28 @@ def _classify_test_result(
         if len(matching_signatures) != 1:
             return "inconclusive"
         matched_name = matching_signatures[0]
-        expected_tests, _ = _MUTATION_FAILURE_SIGNATURES[matched_name]
+        expected_tests, signatures = _MUTATION_FAILURE_SIGNATURES[matched_name]
+        blocks = _unittest_event_blocks(output, ran_summaries[0].start())
         if (
             mutation_name != matched_name
             or not isinstance(mutation_tests, tuple)
             or mutation_tests != expected_tests
             or not _unittest_event_counts_match(output, ran_summaries[0].start(), counts)
+        ):
+            return "inconclusive"
+        if matched_name in _MUTATION_ALL_EVENTS_MUST_MATCH and (
+            not blocks
+            or len(blocks) != failures + errors
+            or any(block[0] not in {"FAIL", "ERROR"} for block in blocks)
+            or not all(
+                any(_signature_event_matches(block, signature) for signature in signatures)
+                for block in blocks
+            )
+        ):
+            return "inconclusive"
+        if matched_name == "cf_explicit_kwargs_ignored" and any(
+            sum(_signature_event_matches(block, signature) for block in blocks) != 1
+            for signature in signatures
         ):
             return "inconclusive"
         exact_counts = _MUTATION_EXACT_COUNTS.get(matched_name)
@@ -3145,6 +3435,12 @@ def _classify_test_result(
         return "inconclusive"
 
     if failures > 0 and errors == 0:
+        unittest_events_present = _UNITTEST_EVENT.search(output) is not None
+        if (
+            ("unexpected successes" in counts or unittest_events_present)
+            and not _unittest_event_counts_match(output, ran_summaries[0].start(), counts)
+        ):
+            return "inconclusive"
         return "killed"
     return "inconclusive"
 

@@ -11,6 +11,234 @@ from tools.targeted_mutation import Mutation
 
 TESTS = ("test_mod.py",)
 
+# Event headers and summaries are copied verbatim from the two preserved logs.
+UNEXPECTED_SUCCESS_LOG_FIXTURES = (
+    (
+        "sn_inherit_root_parents_reversed",
+        (
+            "FAIL: test_pre_registered_checks_match_the_frozen_fingerprint "
+            "(test_semantic_networks_contract.SemanticNetworksExtractionContractTests."
+            "test_pre_registered_checks_match_the_frozen_fingerprint) (cid='SN2')",
+            "FAIL: test_pre_registered_checks_match_the_frozen_fingerprint "
+            "(test_semantic_networks_contract.SemanticNetworksExtractionContractTests."
+            "test_pre_registered_checks_match_the_frozen_fingerprint) (cid='SN5')",
+            "FAIL: test_pre_registered_checks_match_the_frozen_fingerprint "
+            "(test_semantic_networks_contract.SemanticNetworksExtractionContractTests."
+            "test_pre_registered_checks_match_the_frozen_fingerprint) (cid='SN6')",
+            "FAIL: test_pre_registered_checks_match_the_frozen_fingerprint "
+            "(test_semantic_networks_contract.SemanticNetworksExtractionContractTests."
+            "test_pre_registered_checks_match_the_frozen_fingerprint)",
+            "FAIL: test_cli_reports_no_failure_and_exits_0 "
+            "(test_semantic_networks_contract.SemanticNetworksHarnessNegativeContractTests."
+            "test_cli_reports_no_failure_and_exits_0)",
+            "FAIL: test_k10_under_one_second "
+            "(test_semantic_networks_followup_contract.F2Complete.test_k10_under_one_second)",
+            "FAIL: test_k9_under_one_second "
+            "(test_semantic_networks_followup_contract.F2Complete.test_k9_under_one_second)",
+            "FAIL: test_same_items_and_order_on_random_cyclic_graphs "
+            "(test_semantic_networks_followup_contract.F3PreservesCurrentResult."
+            "test_same_items_and_order_on_random_cyclic_graphs)",
+            "FAIL: test_query_matches_the_current_result_on_random_cyclic_graphs "
+            "(test_semantic_networks_followup_contract.F8QueryDelegates."
+            "test_query_matches_the_current_result_on_random_cyclic_graphs)",
+            "UNEXPECTED SUCCESS: test_direct_parent_beats_grandparent "
+            "(test_semantic_networks_followup_contract.F7SpecificityKnownGaps."
+            "test_direct_parent_beats_grandparent)",
+            "UNEXPECTED SUCCESS: test_most_specific_parent_wins_even_when_listed_second "
+            "(test_semantic_networks_followup_contract.F7SpecificityKnownGaps."
+            "test_most_specific_parent_wins_even_when_listed_second)",
+        ),
+        "Ran 38 tests in 3.390s",
+        "FAILED (failures=9, expected failures=1, unexpected successes=2)",
+    ),
+    (
+        "sn_inherit_not_recursive",
+        (
+            "FAIL: test_pre_registered_checks_match_the_frozen_fingerprint "
+            "(test_semantic_networks_contract.SemanticNetworksExtractionContractTests."
+            "test_pre_registered_checks_match_the_frozen_fingerprint) (cid='SN1')",
+            "FAIL: test_pre_registered_checks_match_the_frozen_fingerprint "
+            "(test_semantic_networks_contract.SemanticNetworksExtractionContractTests."
+            "test_pre_registered_checks_match_the_frozen_fingerprint) (cid='SN2')",
+            "FAIL: test_pre_registered_checks_match_the_frozen_fingerprint "
+            "(test_semantic_networks_contract.SemanticNetworksExtractionContractTests."
+            "test_pre_registered_checks_match_the_frozen_fingerprint) (cid='SN4')",
+            "FAIL: test_pre_registered_checks_match_the_frozen_fingerprint "
+            "(test_semantic_networks_contract.SemanticNetworksExtractionContractTests."
+            "test_pre_registered_checks_match_the_frozen_fingerprint) (cid='SN4b')",
+            "FAIL: test_pre_registered_checks_match_the_frozen_fingerprint "
+            "(test_semantic_networks_contract.SemanticNetworksExtractionContractTests."
+            "test_pre_registered_checks_match_the_frozen_fingerprint) (cid='SN5')",
+            "FAIL: test_pre_registered_checks_match_the_frozen_fingerprint "
+            "(test_semantic_networks_contract.SemanticNetworksExtractionContractTests."
+            "test_pre_registered_checks_match_the_frozen_fingerprint) (cid='SN6')",
+            "FAIL: test_pre_registered_checks_match_the_frozen_fingerprint "
+            "(test_semantic_networks_contract.SemanticNetworksExtractionContractTests."
+            "test_pre_registered_checks_match_the_frozen_fingerprint)",
+            "FAIL: test_cli_reports_no_failure_and_exits_0 "
+            "(test_semantic_networks_contract.SemanticNetworksHarnessNegativeContractTests."
+            "test_cli_reports_no_failure_and_exits_0)",
+            "FAIL: test_families_pass_for_a_correct_implementation_and_fail_for_the_block "
+            "(test_semantic_networks_contract.SemanticNetworksHarnessNegativeContractTests."
+            "test_families_pass_for_a_correct_implementation_and_fail_for_the_block)",
+            "FAIL: test_wrong_golden_fails_sn6_and_exits_1 "
+            "(test_semantic_networks_contract.SemanticNetworksHarnessNegativeContractTests."
+            "test_wrong_golden_fails_sn6_and_exits_1)",
+            "FAIL: test_chain_of_1500_does_not_hit_recursion_limit "
+            "(test_semantic_networks_followup_contract.F1DeepChain."
+            "test_chain_of_1500_does_not_hit_recursion_limit)",
+            "FAIL: test_same_items_and_order_on_random_cyclic_graphs "
+            "(test_semantic_networks_followup_contract.F3PreservesCurrentResult."
+            "test_same_items_and_order_on_random_cyclic_graphs)",
+            "FAIL: test_query_matches_the_current_result_on_random_cyclic_graphs "
+            "(test_semantic_networks_followup_contract.F8QueryDelegates."
+            "test_query_matches_the_current_result_on_random_cyclic_graphs)",
+            "UNEXPECTED SUCCESS: test_direct_parent_beats_grandparent "
+            "(test_semantic_networks_followup_contract.F7SpecificityKnownGaps."
+            "test_direct_parent_beats_grandparent)",
+        ),
+        "Ran 38 tests in 2.443s",
+        "FAILED (failures=13, expected failures=2, unexpected successes=1)",
+    ),
+)
+INDEPENDENT_ERROR_LOG_HEADER = (
+    "ERROR: test_wrong_types_are_not_coerced "
+    "(test_analogical_reasoning_contract.AnalogicalReasoningInvalidInputContractTests."
+    "test_wrong_types_are_not_coerced)"
+)
+
+
+def import_cycle_details(module, symbol, reexport, wrapper=None):
+    lines = ["Traceback (most recent call last):"]
+    if wrapper is not None:
+        lines.append(wrapper)
+    lines.extend(
+        (
+            reexport,
+            f"ImportError: cannot import name '{symbol}' from partially initialized module "
+            f"'{module}' (most likely due to a circular import)",
+        )
+    )
+    return "\n".join(lines)
+
+
+BLOCKED_CONSTITUTIONAL_DEPENDENCY = (
+    "Traceback (most recent call last):\n"
+    '  File "<string>", line 7, in find_spec\n'
+    "self.assertEqual(proc.returncode, 0, proc.stderr)\n"
+    "ImportError: blocked dependency: core.constitutional_brain"
+)
+
+MONOLITH_IMPORT_CYCLE_CASES = (
+    (
+        "predictive_module_pulls_monolith",
+        ("test_predictive_coding_extraction_contract.py",),
+        (
+            (
+                "ERROR: test_missing_or_empty_input_is_rejected "
+                "(test_predictive_coding_extraction_contract.PredictiveCodingExtractionContractTests."
+                "test_missing_or_empty_input_is_rejected)",
+                import_cycle_details(
+                    "core.cognitivo.predictive_coding",
+                    "Prediction",
+                    "from core.cognitivo.predictive_coding import Prediction, PredictionError, "
+                    "RealPredictiveCodingSystem",
+                ),
+            ),
+        ),
+    ),
+    (
+        "cm_module_pulls_monolith",
+        ("test_contextual_memory_contract.py",),
+        (
+            (
+                "ERROR: test_pre_registered_checks_match_the_frozen_fingerprint "
+                "(test_contextual_memory_contract.ContextualMemoryExtractionContractTests."
+                "test_pre_registered_checks_match_the_frozen_fingerprint)",
+                import_cycle_details(
+                    "core.cognitivo.contextual_memory",
+                    "ContextEncoder",
+                    "from core.cognitivo.contextual_memory import (",
+                    "RuntimeError: subprocesso falhou "
+                    "(core.cognitivo.contextual_memory, seed 101)",
+                ),
+            ),
+            (
+                "FAIL: test_vector_is_identical_across_hash_seeds "
+                "(test_contextual_memory_contract.ContextualMemoryFixContractTests."
+                "test_vector_is_identical_across_hash_seeds)",
+                import_cycle_details(
+                    "core.cognitivo.contextual_memory",
+                    "ContextEncoder",
+                    "from core.cognitivo.contextual_memory import (",
+                ),
+            ),
+            (
+                "FAIL: test_module_imports_without_numpy_vita_or_monolith "
+                "(test_contextual_memory_contract.ContextualMemoryExtractionContractTests."
+                "test_module_imports_without_numpy_vita_or_monolith)",
+                BLOCKED_CONSTITUTIONAL_DEPENDENCY,
+            ),
+        ),
+    ),
+    (
+        "tr_module_pulls_monolith",
+        ("test_temporal_reasoning_contract.py",),
+        (
+            (
+                "ERROR: test_pre_registered_checks_match_the_frozen_fingerprint "
+                "(test_temporal_reasoning_contract.TemporalReasoningExtractionContractTests."
+                "test_pre_registered_checks_match_the_frozen_fingerprint)",
+                import_cycle_details(
+                    "core.cognitivo.temporal_reasoning",
+                    "RealTemporalReasoningEngine",
+                    "from core.cognitivo.temporal_reasoning import (",
+                    "RuntimeError: subprocesso falhou "
+                    "(core.cognitivo.temporal_reasoning, seed 101)",
+                ),
+            ),
+            (
+                "FAIL: test_module_imports_without_numpy_vita_or_monolith "
+                "(test_temporal_reasoning_contract.TemporalReasoningExtractionContractTests."
+                "test_module_imports_without_numpy_vita_or_monolith)",
+                BLOCKED_CONSTITUTIONAL_DEPENDENCY,
+            ),
+        ),
+    ),
+    (
+        "episodic_module_pulls_monolith",
+        ("test_episodic_memory_extraction_contract.py",),
+        (
+            (
+                "ERROR: test_empty_database_is_not_an_error "
+                "(test_episodic_memory_extraction_contract.EpisodicMemoryExtractionContractTests."
+                "test_empty_database_is_not_an_error)",
+                import_cycle_details(
+                    "core.cognitivo.episodic_memory",
+                    "Episode",
+                    "from core.cognitivo.episodic_memory import Episode, RealEpisodicMemory",
+                ),
+            ),
+        ),
+    ),
+    (
+        "mcts_module_pulls_monolith",
+        ("test_mcts_planner_extraction_contract.py",),
+        (
+            (
+                "ERROR: test_fixed_seed_plan_matches_main "
+                "(test_mcts_planner_extraction_contract.MCTSPlannerExtractionContractTests."
+                "test_fixed_seed_plan_matches_main)",
+                import_cycle_details(
+                    "core.cognitivo.mcts_planner",
+                    "DEFAULT_VETOES",
+                    "from core.cognitivo.mcts_planner import (",
+                ),
+            ),
+        ),
+    ),
+)
+
 
 class MutationClassificationContract(unittest.TestCase):
     def setUp(self):
@@ -43,6 +271,127 @@ class MutationClassificationContract(unittest.TestCase):
         plural = "" if ran == 1 else "s"
         sections.append(f"Ran {ran} test{plural} in 0.001s\n\nFAILED ({summary})\n")
         return "".join(sections)
+
+    def module_import_cycle_output(self, case, additional_events=()):
+        _, _, expected_events = case
+        events = (*expected_events, *additional_events)
+        failures = sum(header.startswith("FAIL:") for header, _ in events)
+        errors = sum(header.startswith("ERROR:") for header, _ in events)
+        counts = []
+        if failures:
+            counts.append(f"failures={failures}")
+        if errors:
+            counts.append(f"errors={errors}")
+        return self.completed_failure_output(events, ", ".join(counts), ran=len(events))
+
+    def cf_explicit_kwargs_log_events(self):
+        """Seven matching ERROR blocks copied from the preserved mutant log."""
+        root = "/tmp/nexus-cognitivo-mutation-o6jw6kky/repo0"
+        terminal = (
+            "TypeError: explore_what_if requires question= or both situation= and intervention="
+        )
+        core_frame = (
+            f'  File "{root}/core/cognitivo/counterfactual.py", '
+            "line 558, in explore_what_if"
+        )
+
+        def details(test_file, line, function, source, caret):
+            return (
+                "Traceback (most recent call last):\n"
+                f'  File "{root}/{test_file}", line {line}, in {function}\n'
+                f"    {source}\n"
+                f"         {caret}\n"
+                f"{core_frame}\n"
+                "    raise TypeError(\n"
+                f"{terminal}"
+            )
+
+        return (
+            (
+                "ERROR: test_explicit_api_preserves_situation "
+                "(test_counterfactual_gap3_contract.CounterfactualGap3ContractTests."
+                "test_explicit_api_preserves_situation) (sit='during the outage', inter='we had patched')",
+                details(
+                    "test_counterfactual_gap3_contract.py",
+                    35,
+                    "test_explicit_api_preserves_situation",
+                    "out = eng.explore_what_if(situation=sit, intervention=inter)",
+                    "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+                ),
+            ),
+            (
+                "ERROR: test_explicit_api_preserves_situation "
+                "(test_counterfactual_gap3_contract.CounterfactualGap3ContractTests."
+                "test_explicit_api_preserves_situation) (sit='on host db-1', inter='isolate the host')",
+                details(
+                    "test_counterfactual_gap3_contract.py",
+                    35,
+                    "test_explicit_api_preserves_situation",
+                    "out = eng.explore_what_if(situation=sit, intervention=inter)",
+                    "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+                ),
+            ),
+            (
+                "ERROR: test_explicit_api_preserves_situation "
+                "(test_counterfactual_gap3_contract.CounterfactualGap3ContractTests."
+                "test_explicit_api_preserves_situation) (sit='system vulnerable', inter='apply patch')",
+                details(
+                    "test_counterfactual_gap3_contract.py",
+                    35,
+                    "test_explicit_api_preserves_situation",
+                    "out = eng.explore_what_if(situation=sit, intervention=inter)",
+                    "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+                ),
+            ),
+            (
+                "ERROR: test_explicit_api_preserves_situation "
+                "(test_counterfactual_gap3_contract.CounterfactualGap3ContractTests."
+                "test_explicit_api_preserves_situation) (sit='alarm firing', inter='rollback')",
+                details(
+                    "test_counterfactual_gap3_contract.py",
+                    35,
+                    "test_explicit_api_preserves_situation",
+                    "out = eng.explore_what_if(situation=sit, intervention=inter)",
+                    "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+                ),
+            ),
+            (
+                "ERROR: test_dict_sequence_and_explicit_what_if "
+                "(test_counterfactual_planner_contract.CounterfactualPlannerContractTests."
+                "test_dict_sequence_and_explicit_what_if)",
+                details(
+                    "test_counterfactual_planner_contract.py",
+                    83,
+                    "test_dict_sequence_and_explicit_what_if",
+                    'out = eng.explore_what_if(situation="during the outage", intervention="we had patched")',
+                    "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+                ),
+            ),
+            (
+                "ERROR: test_real_mcts_planner_is_called_on_the_documented_path "
+                "(test_counterfactual_planner_contract.CounterfactualPlannerContractTests."
+                "test_real_mcts_planner_is_called_on_the_documented_path)",
+                details(
+                    "test_counterfactual_planner_contract.py",
+                    192,
+                    "test_real_mcts_planner_is_called_on_the_documented_path",
+                    'sc = eng.explore_what_if(situation="system vulnerable", intervention="APPLY_PATCH")',
+                    "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+                ),
+            ),
+            (
+                "ERROR: test_explore_what_if_preserves_intervention "
+                "(test_counterfactual_dox_contract.CounterfactualDoContractTests."
+                "test_explore_what_if_preserves_intervention)",
+                details(
+                    "test_counterfactual_dox_contract.py",
+                    205,
+                    "test_explore_what_if_preserves_intervention",
+                    'out = eng.explore_what_if(situation="system vulnerable", intervention="APPLY_PATCH")',
+                    "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+                ),
+            ),
+        )
 
     def confirmed_mutation_signature_cases(self):
         unrelated_error = (
@@ -582,6 +931,206 @@ class MutationClassificationContract(unittest.TestCase):
         output = "Ran 2 tests in 0.001s\n\nFAILED (expected failures=2)\n"
         self.assertEqual(cm._classify_test_result(1, output), "inconclusive")
 
+    def test_documented_module_import_cycles_are_kills_for_exact_mutation_and_tests(self):
+        for case in MONOLITH_IMPORT_CYCLE_CASES:
+            name, tests, _ = case
+            output = self.module_import_cycle_output(case)
+            with self.subTest(name=name):
+                self.assertEqual(cm._classify_test_result(1, output, name, tests), "killed")
+
+    def test_module_import_cycle_accepts_the_matching_python_source_suffix(self):
+        for name, tests, events in MONOLITH_IMPORT_CYCLE_CASES:
+            altered_events = []
+            for header, details in events:
+                import_line = next(
+                    (
+                        line
+                        for line in details.splitlines()
+                        if line.startswith("ImportError: cannot import name '")
+                    ),
+                    None,
+                )
+                if import_line is not None:
+                    module_name = import_line.split("'")[3]
+                    source_path = module_name.replace(".", "/") + ".py"
+                    details = details.replace(
+                        import_line,
+                        f"{import_line} (/tmp/mutation-copy/{source_path})",
+                        1,
+                    )
+                altered_events.append((header, details))
+            output = self.module_import_cycle_output((name, tests, tuple(altered_events)))
+            with self.subTest(name=name):
+                self.assertEqual(cm._classify_test_result(1, output, name, tests), "killed")
+
+    def test_module_import_cycle_requires_exact_mutation_name_and_test_tuple(self):
+        for case in MONOLITH_IMPORT_CYCLE_CASES:
+            name, tests, _ = case
+            output = self.module_import_cycle_output(case)
+            with self.subTest(name=name, mismatch="mutation"):
+                self.assertEqual(
+                    cm._classify_test_result(1, output, f"{name}_other", tests),
+                    "inconclusive",
+                )
+            with self.subTest(name=name, mismatch="tests"):
+                self.assertEqual(
+                    cm._classify_test_result(1, output, name, ("test_unrelated_contract.py",)),
+                    "inconclusive",
+                )
+
+    def test_module_import_cycle_requires_terminal_import_error(self):
+        trailing_content = (
+            "\nRuntimeError: trailing output",
+            "\nTraceback (most recent call last):\nRuntimeError: trailing output",
+        )
+        for case in MONOLITH_IMPORT_CYCLE_CASES:
+            name, tests, events = case
+            import_event_indexes = [
+                index
+                for index, (_, details) in enumerate(events)
+                if "ImportError: cannot import name '" in details
+            ]
+            self.assertTrue(import_event_indexes, name)
+            for index in import_event_indexes:
+                for trailing in trailing_content:
+                    altered_events = list(events)
+                    header, details = altered_events[index]
+                    altered_events[index] = (header, details + trailing)
+                    output = self.module_import_cycle_output(
+                        (name, tests, tuple(altered_events))
+                    )
+                    with self.subTest(name=name, event=index, trailing=trailing):
+                        self.assertEqual(
+                            cm._classify_test_result(1, output, name, tests),
+                            "inconclusive",
+                        )
+
+    def test_blocked_constitutional_dependency_requires_terminal_import_error(self):
+        blocked_error = "ImportError: blocked dependency: core.constitutional_brain"
+        for case in MONOLITH_IMPORT_CYCLE_CASES:
+            name, tests, events = case
+            for index, (header, details) in enumerate(events):
+                if blocked_error not in details:
+                    continue
+                altered_events = list(events)
+                altered_events[index] = (header, details + "\nRuntimeError: trailing output")
+                output = self.module_import_cycle_output(
+                    (name, tests, tuple(altered_events))
+                )
+                with self.subTest(name=name, event=index):
+                    self.assertEqual(
+                        cm._classify_test_result(1, output, name, tests),
+                        "inconclusive",
+                    )
+
+    def test_module_import_cycle_rejects_an_independent_error_or_failure_block(self):
+        unrelated_events = (
+            (
+                "ERROR: test_unrelated (test_unrelated_contract.UnrelatedTests.test_unrelated)",
+                "Traceback (most recent call last):\nRuntimeError: unrelated failure",
+            ),
+            (
+                "FAIL: test_unrelated (test_unrelated_contract.UnrelatedTests.test_unrelated)",
+                "Traceback (most recent call last):\nAssertionError: unrelated failure",
+            ),
+        )
+        for case in MONOLITH_IMPORT_CYCLE_CASES:
+            name, tests, _ = case
+            for event in unrelated_events:
+                output = self.module_import_cycle_output(case, (event,))
+                with self.subTest(name=name, event=event[0]):
+                    self.assertEqual(
+                        cm._classify_test_result(1, output, name, tests),
+                        "inconclusive",
+                    )
+
+    def test_module_import_cycle_requires_exact_import_identity_and_terminal_blocked_error(self):
+        for case in MONOLITH_IMPORT_CYCLE_CASES:
+            name, tests, events = case
+            for index, (header, details) in enumerate(events):
+                replacements = []
+                if "ImportError: cannot import name '" in details:
+                    replacements.append(
+                        (
+                            "wrong_symbol",
+                            "ImportError: cannot import name '",
+                            "ImportError: cannot import name 'Other",
+                        )
+                    )
+                blocked_error = "ImportError: blocked dependency: core.constitutional_brain"
+                if blocked_error in details:
+                    replacements.extend(
+                        (
+                            (
+                                "wrong_dependency",
+                                blocked_error,
+                                "ImportError: blocked dependency: core.other",
+                            ),
+                            (
+                                "nonterminal_dependency",
+                                blocked_error,
+                                blocked_error + "\nRuntimeError: trailing output",
+                            ),
+                        )
+                    )
+                for label, old, new in replacements:
+                    altered_events = list(events)
+                    altered_events[index] = (header, details.replace(old, new, 1))
+                    altered_case = (name, tests, tuple(altered_events))
+                    with self.subTest(name=name, event=index, mismatch=label):
+                        output = self.module_import_cycle_output(altered_case)
+                        self.assertEqual(
+                            cm._classify_test_result(1, output, name, tests),
+                            "inconclusive",
+                        )
+
+    def test_log_derived_unexpected_success_summaries_are_kills_with_exact_events(self):
+        for name, events, ran_line, summary in UNEXPECTED_SUCCESS_LOG_FIXTURES:
+            with self.subTest(mutation=name):
+                output = "\n".join((*events, ran_line, "", summary, ""))
+                self.assertEqual(cm._classify_test_result(1, output), "killed")
+
+    def test_unexpected_success_only_is_not_a_kill(self):
+        event = UNEXPECTED_SUCCESS_LOG_FIXTURES[0][1][-2]
+        output = "\n".join(
+            (event, "Ran 1 test in 0.001s", "", "FAILED (unexpected successes=1)", "")
+        )
+        self.assertEqual(cm._classify_test_result(1, output), "inconclusive")
+
+    def test_unexpected_success_event_count_mismatch_is_inconclusive(self):
+        _, events, ran_line, _ = UNEXPECTED_SUCCESS_LOG_FIXTURES[0]
+        summaries = (
+            "FAILED (failures=8, expected failures=1, unexpected successes=2)",
+            "FAILED (failures=9, expected failures=1, unexpected successes=1)",
+            "FAILED (failures=9, expected failures=1)",
+        )
+        for summary in summaries:
+            with self.subTest(summary=summary):
+                output = "\n".join((*events, ran_line, "", summary, ""))
+                self.assertEqual(cm._classify_test_result(1, output), "inconclusive")
+
+    def test_independent_error_event_prevents_unexpected_success_kill(self):
+        _, events, ran_line, _ = UNEXPECTED_SUCCESS_LOG_FIXTURES[0]
+        output = "\n".join(
+            (
+                *events,
+                INDEPENDENT_ERROR_LOG_HEADER,
+                ran_line,
+                "",
+                "FAILED (failures=9, errors=1, expected failures=1, unexpected successes=2)",
+                "",
+            )
+        )
+        self.assertEqual(cm._classify_test_result(1, output), "inconclusive")
+
+    def test_independent_error_event_prevents_generic_failure_kill(self):
+        output = (
+            "FAIL: test_assertion (test_example.ExampleTests.test_assertion)\n"
+            "ERROR: test_independent (test_example.ExampleTests.test_independent)\n"
+            "Ran 2 tests in 0.001s\n\nFAILED (failures=1, errors=0)\n"
+        )
+        self.assertEqual(cm._classify_test_result(1, output), "inconclusive")
+
     def test_missing_or_duplicate_failure_summary_is_inconclusive(self):
         outputs = (
             "Ran 1 test in 0.001s\n",
@@ -648,7 +1197,6 @@ class MutationClassificationContract(unittest.TestCase):
             "failures=1, failures=2",
             "failures=1, skipped=nope",
             "failures=1, retries=1",
-            "failures=1, unexpected successes=1",
             "failures=1, expected failures=1, expected failures=2",
             "failures=1, expected failures=oops",
         ):
@@ -662,6 +1210,121 @@ class MutationClassificationContract(unittest.TestCase):
             self.mutation("not-applied", "needle-absent", "replacement"),
         )
         self.assertEqual((result["status"], result["matches"]), ("not_applied", 0))
+
+    def test_cf_explicit_kwargs_mutation_applies_once_and_stays_valid_python(self):
+        entries = [m for m in cm.MUTATIONS if m.name == "cf_explicit_kwargs_ignored"]
+        self.assertEqual(len(entries), 1)
+        mutation = entries[0]
+        target = cm.ROOT / mutation.target
+        source = target.read_text(encoding="utf-8")
+        self.assertEqual(source.count(mutation.needle), 1)
+
+        mutated = source.replace(mutation.needle, mutation.replacement, 1)
+        self.assertNotEqual(mutated, source)
+        self.assertEqual(mutated.count(mutation.needle), 0)
+        compile(mutated, str(target), "exec")
+
+    def test_cf_explicit_kwargs_repeated_signature_with_omission_is_inconclusive(self):
+        events = self.cf_explicit_kwargs_log_events()
+        repeated_with_omission = (*events[:-1], events[0])
+        output = self.completed_failure_output(repeated_with_omission, "errors=7", ran=46)
+        self.assertEqual(
+            cm._classify_test_result(
+                1,
+                output,
+                "cf_explicit_kwargs_ignored",
+                cm.CF_TESTS,
+            ),
+            "inconclusive",
+        )
+
+    def test_cf_explicit_kwargs_logged_failure_is_a_kill_only_for_exact_signature(self):
+        events = self.cf_explicit_kwargs_log_events()
+        output = self.completed_failure_output(events, "errors=7", ran=46)
+        with mock.patch.object(cm, "run_tests", return_value=(1, output)) as run:
+            result = cm.evaluate_mutation(
+                self.root,
+                self.mutation("cf_explicit_kwargs_ignored", tests=cm.CF_TESTS),
+            )
+        run.assert_called_once()
+        self.assertEqual(run.call_args.args[1], cm.CF_TESTS)
+        self.assertEqual(result["status"], "killed")
+
+        unrelated_events = (
+            (
+                "ERROR: test_independent (test_unrelated.Contract.test_independent)",
+                "Traceback (most recent call last):\nRuntimeError: unrelated",
+            ),
+            (
+                "FAIL: test_independent (test_unrelated.Contract.test_independent)",
+                "Traceback (most recent call last):\nAssertionError: unrelated",
+            ),
+        )
+        controls = (
+            (
+                "wrong mutation name",
+                "cf_explicit_kwargs_ignored_other",
+                cm.CF_TESTS,
+                output,
+            ),
+            (
+                "wrong test tuple",
+                "cf_explicit_kwargs_ignored",
+                cm.CF_TESTS[:-1],
+                output,
+            ),
+            (
+                "changed terminal exception",
+                "cf_explicit_kwargs_ignored",
+                cm.CF_TESTS,
+                output.replace(
+                    "TypeError: explore_what_if requires question= or both situation= and intervention=",
+                    "ValueError: explore_what_if requires question= or both situation= and intervention=",
+                ),
+            ),
+            (
+                "changed implementation frame",
+                "cf_explicit_kwargs_ignored",
+                cm.CF_TESTS,
+                output.replace(
+                    "/core/cognitivo/counterfactual.py",
+                    "/core/cognitivo/other.py",
+                    1,
+                ),
+            ),
+            (
+                "event-count mismatch",
+                "cf_explicit_kwargs_ignored",
+                cm.CF_TESTS,
+                output.replace("FAILED (errors=7)", "FAILED (errors=6)"),
+            ),
+        )
+        for label, name, tests, candidate in controls:
+            with self.subTest(control=label):
+                self.assertEqual(
+                    cm._classify_test_result(1, candidate, name, tests),
+                    "inconclusive",
+                )
+
+        for event in unrelated_events:
+            with self.subTest(control=event[0]):
+                events_with_unrelated = (*events, event)
+                failures = int(event[0].startswith("FAIL:"))
+                summary = "errors=8, failures=1" if failures else "errors=8"
+                candidate = self.completed_failure_output(
+                    events_with_unrelated,
+                    summary,
+                    ran=47,
+                )
+                self.assertEqual(
+                    cm._classify_test_result(
+                        1,
+                        candidate,
+                        "cf_explicit_kwargs_ignored",
+                        cm.CF_TESTS,
+                    ),
+                    "inconclusive",
+                )
 
 
 if __name__ == "__main__":
