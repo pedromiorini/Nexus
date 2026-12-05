@@ -2683,6 +2683,10 @@ _MCTS_GOAL_TYPE_FRAME = re.compile(
     r"line [0-9]+, in _get_initial_state\s*$"
 )
 _MCTS_GOAL_TYPE_EXCEPTION = "AttributeError: 'int' object has no attribute 'lower'"
+_MCTS_GOAL_NONE_FRAME = re.compile(
+    r'(?m)^\s+File "[^"\r\n]*/core/cognitivo/mcts_planner\.py", '
+    r"line [0-9]+, in plan\s*$"
+)
 _SC_DECLARE_EFFECTS_FRAME = re.compile(
     r'(?m)^\s+File "[^"\r\n]*/core/cognitivo/causal_world_model\.py", '
     r"line [0-9]+, in declare_intervention\s*$"
@@ -2824,6 +2828,33 @@ _MUTATION_FAILURE_SIGNATURES = {
                 'self._rejects(TypeError, "goal", goal=42)',
                 _MCTS_GOAL_TYPE_FRAME,
                 terminal=_MCTS_GOAL_TYPE_EXCEPTION,
+            ),
+        ),
+    ),
+    "mcts_guard_goal_none": (
+        MCTS_INPUT,
+        (
+            _signature_event(
+                "ERROR",
+                "ERROR: test_missing_goal_rejected_with_value_error "
+                "(test_mcts_planner_input_contract.MCTSPlannerPlanContractTests."
+                "test_missing_goal_rejected_with_value_error)",
+                "Traceback (most recent call last):",
+                'self._rejects(ValueError, "goal", goal=None)',
+                _MCTS_GOAL_NONE_FRAME,
+                'raise TypeError("goal must be a string")',
+                terminal="TypeError: goal must be a string",
+            ),
+            _signature_event(
+                "ERROR",
+                "ERROR: test_missing_goal_is_rejected "
+                "(test_mcts_planner_extraction_contract.MCTSPlannerExtractionContractTests."
+                "test_missing_goal_is_rejected)",
+                "Traceback (most recent call last):",
+                "_plan(goal=None)",
+                _MCTS_GOAL_NONE_FRAME,
+                'raise TypeError("goal must be a string")',
+                terminal="TypeError: goal must be a string",
             ),
         ),
     ),
@@ -3190,6 +3221,7 @@ _MUTATION_EXACT_COUNTS = {
     "p1c_cmp_nonmapping_accepted": {"failures": 0, "errors": 1},
     "scm_cf_observation_type_unchecked": {"failures": 0, "errors": 1},
     "mcts_guard_goal_type": {"failures": 0, "errors": 1},
+    "mcts_guard_goal_none": {"failures": 0, "errors": 2},
     "cf_explicit_kwargs_ignored": {"failures": 0, "errors": 7},
 }
 
@@ -3198,6 +3230,7 @@ _MUTATION_ALL_EVENTS_MUST_MATCH = frozenset(
         "sc_declare_accepts_non_dict",
         "p1c_cmp_nonmapping_accepted",
         "scm_cf_observation_type_unchecked",
+        "mcts_guard_goal_none",
         "predictive_module_pulls_monolith",
         "cm_module_pulls_monolith",
         "tr_module_pulls_monolith",
@@ -3542,6 +3575,16 @@ def _classify_test_result(
             )
         ):
             return "inconclusive"
+        if matched_name == "mcts_guard_goal_none":
+            try:
+                ran_count_value = _parse_unittest_count(ran_count)
+            except (ValueError, OverflowError):
+                return "inconclusive"
+            if ran_count_value < len(signatures) or any(
+                sum(_signature_event_matches(block, signature) for block in blocks) != 1
+                for signature in signatures
+            ):
+                return "inconclusive"
         if matched_name == "cf_explicit_kwargs_ignored" and any(
             sum(_signature_event_matches(block, signature) for block in blocks) != 1
             for signature in signatures

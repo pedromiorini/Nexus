@@ -680,6 +680,38 @@ class MutationClassificationContract(unittest.TestCase):
                 "errors=1",
                 1,
             ),
+            (
+                "mcts_guard_goal_none",
+                cm.MCTS_INPUT,
+                "ERROR: test_missing_goal_rejected_with_value_error "
+                "(test_mcts_planner_input_contract.MCTSPlannerPlanContractTests."
+                "test_missing_goal_rejected_with_value_error)",
+                'Traceback (most recent call last):\n'
+                '  File "/tmp/tree/test_mcts_planner_input_contract.py", line 63, '
+                'in test_missing_goal_rejected_with_value_error\n'
+                '    self._rejects(ValueError, "goal", goal=None)\n'
+                '  File "/tmp/tree/test_mcts_planner_input_contract.py", line 58, in _rejects\n'
+                '    self.planner.plan(**args)\n'
+                '  File "/tmp/tree/core/cognitivo/mcts_planner.py", line 525, in plan\n'
+                '    raise TypeError("goal must be a string")\n'
+                'TypeError: goal must be a string',
+                (
+                    (
+                        "ERROR: test_missing_goal_is_rejected "
+                        "(test_mcts_planner_extraction_contract."
+                        "MCTSPlannerExtractionContractTests.test_missing_goal_is_rejected)",
+                        'Traceback (most recent call last):\n'
+                        '  File "/tmp/tree/test_mcts_planner_extraction_contract.py", line 86, '
+                        "in test_missing_goal_is_rejected\n"
+                        '    _plan(goal=None)\n'
+                        '  File "/tmp/tree/core/cognitivo/mcts_planner.py", line 525, in plan\n'
+                        '    raise TypeError("goal must be a string")\n'
+                        'TypeError: goal must be a string',
+                    ),
+                ),
+                "errors=2",
+                2,
+            ),
         )
 
     def mcts_goal_type_error_output(
@@ -1107,6 +1139,71 @@ class MutationClassificationContract(unittest.TestCase):
                         self.mutation(name, tests=cm.MCTS_INPUT if name == "mcts_guard_goal_type" else TESTS),
                     )
                 self.assertEqual(result["status"], "inconclusive")
+
+    def test_mcts_goal_none_requires_both_direct_contract_errors(self):
+        name, tests, header, details, extra_events, summary, ran = next(
+            case for case in self.confirmed_mutation_signature_cases()
+            if case[0] == "mcts_guard_goal_none"
+        )
+        exact = self.completed_failure_output(
+            ((header, details),) + extra_events, summary, ran=ran
+        )
+        unrelated_error = (
+            "ERROR: test_unrelated (test_unrelated.Contract.test_unrelated)",
+            "Traceback (most recent call last):\nRuntimeError: unrelated",
+        )
+        first_only = self.completed_failure_output(
+            ((header, details),), "errors=1", ran=1
+        )
+        impossible_ran = exact.replace("Ran 2 tests in", "Ran 1 test in")
+        duplicated_first = self.completed_failure_output(
+            ((header, details), (header, details)), "errors=2", ran=2
+        )
+        with mock.patch.object(cm, "run_tests", return_value=(1, exact)):
+            result = cm.evaluate_mutation(self.root, self.mutation(name, tests=tests))
+        self.assertEqual(result["status"], "killed")
+
+        controls = (
+            ("wrong mutation", exact, "mcts_guard_goal_type", tests),
+            ("wrong test list", exact, name, tests[:-1]),
+            ("different argument", exact.replace("goal=None", "goal={}", 1), name, tests),
+            ("different test", exact.replace(
+                "ERROR: test_missing_goal_is_rejected", "ERROR: test_other_goal", 1
+            ), name, tests),
+            ("different frame", exact.replace("in plan", "in helper", 1), name, tests),
+            (
+                "different exception",
+                exact.replace("TypeError: goal must be a string", "TypeError: wrong goal"),
+                name,
+                tests,
+            ),
+            ("missing second signature", first_only, name, tests),
+            ("Ran count below distinct test events", impossible_ran, name, tests),
+            ("duplicated first instead of second", duplicated_first, name, tests),
+            (
+                "additional unrelated error",
+                self.completed_failure_output(
+                    ((header, details),) + extra_events + (unrelated_error,),
+                    "errors=3",
+                    ran=3,
+                ),
+                name,
+                tests,
+            ),
+        )
+        for label, candidate, mutation_name, mutation_tests in controls:
+            with self.subTest(control=label):
+                self.assertEqual(
+                    cm._classify_test_result(1, candidate, mutation_name, mutation_tests),
+                    "inconclusive",
+                )
+        with mock.patch.object(
+            cm, "_parse_unittest_count", side_effect=[2, ValueError("too many digits")]
+        ):
+            self.assertEqual(
+                cm._classify_test_result(1, exact, name, tests),
+                "inconclusive",
+            )
 
     def test_mcts_goal_type_error_rejects_multiple_errors_and_mixed_counts(self):
         second_error = (
