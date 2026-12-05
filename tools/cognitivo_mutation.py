@@ -2687,6 +2687,10 @@ _MCTS_GOAL_NONE_FRAME = re.compile(
     r'(?m)^\s+File "[^"\r\n]*/core/cognitivo/mcts_planner\.py", '
     r"line [0-9]+, in plan\s*$"
 )
+_MCTS_ZERO_EXPLORATION_FRAME = re.compile(
+    r'(?m)^\s+File "[^"\r\n]*/core/cognitivo/mcts_planner\.py", '
+    r"line [0-9]+, in __init__\s*$"
+)
 _SC_DECLARE_EFFECTS_FRAME = re.compile(
     r'(?m)^\s+File "[^"\r\n]*/core/cognitivo/causal_world_model\.py", '
     r"line [0-9]+, in declare_intervention\s*$"
@@ -2855,6 +2859,22 @@ _MUTATION_FAILURE_SIGNATURES = {
                 _MCTS_GOAL_NONE_FRAME,
                 'raise TypeError("goal must be a string")',
                 terminal="TypeError: goal must be a string",
+            ),
+        ),
+    ),
+    "mcts_guard_exploration_zero_allowed": (
+        MCTS_INPUT,
+        (
+            _signature_event(
+                "ERROR",
+                "ERROR: test_valid_constructor_values_accepted "
+                "(test_mcts_planner_input_contract.MCTSPlannerConstructorContractTests."
+                "test_valid_constructor_values_accepted)",
+                "Traceback (most recent call last):",
+                "planner = RealMCTSPlanner(exploration_constant=0, max_depth=1)",
+                _MCTS_ZERO_EXPLORATION_FRAME,
+                'raise ValueError("exploration_constant must be non-negative")',
+                terminal="ValueError: exploration_constant must be non-negative",
             ),
         ),
     ),
@@ -3222,6 +3242,7 @@ _MUTATION_EXACT_COUNTS = {
     "scm_cf_observation_type_unchecked": {"failures": 0, "errors": 1},
     "mcts_guard_goal_type": {"failures": 0, "errors": 1},
     "mcts_guard_goal_none": {"failures": 0, "errors": 2},
+    "mcts_guard_exploration_zero_allowed": {"failures": 0, "errors": 1},
     "cf_explicit_kwargs_ignored": {"failures": 0, "errors": 7},
 }
 
@@ -3231,6 +3252,7 @@ _MUTATION_ALL_EVENTS_MUST_MATCH = frozenset(
         "p1c_cmp_nonmapping_accepted",
         "scm_cf_observation_type_unchecked",
         "mcts_guard_goal_none",
+        "mcts_guard_exploration_zero_allowed",
         "predictive_module_pulls_monolith",
         "cm_module_pulls_monolith",
         "tr_module_pulls_monolith",

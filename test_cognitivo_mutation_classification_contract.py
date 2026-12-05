@@ -712,6 +712,23 @@ class MutationClassificationContract(unittest.TestCase):
                 "errors=2",
                 2,
             ),
+            (
+                "mcts_guard_exploration_zero_allowed",
+                cm.MCTS_INPUT,
+                "ERROR: test_valid_constructor_values_accepted "
+                "(test_mcts_planner_input_contract.MCTSPlannerConstructorContractTests."
+                "test_valid_constructor_values_accepted)",
+                'Traceback (most recent call last):\n'
+                '  File "/tmp/tree/test_mcts_planner_input_contract.py", line 46, '
+                'in test_valid_constructor_values_accepted\n'
+                '    planner = RealMCTSPlanner(exploration_constant=0, max_depth=1)\n'
+                '  File "/tmp/tree/core/cognitivo/mcts_planner.py", line 207, in __init__\n'
+                '    raise ValueError("exploration_constant must be non-negative")\n'
+                'ValueError: exploration_constant must be non-negative',
+                (),
+                "errors=1",
+                21,
+            ),
         )
 
     def mcts_goal_type_error_output(
@@ -1204,6 +1221,77 @@ class MutationClassificationContract(unittest.TestCase):
                 cm._classify_test_result(1, exact, name, tests),
                 "inconclusive",
             )
+
+    def test_mcts_exploration_zero_requires_exact_contract_error(self):
+        name, tests, header, details, extra_events, summary, ran = next(
+            case for case in self.confirmed_mutation_signature_cases()
+            if case[0] == "mcts_guard_exploration_zero_allowed"
+        )
+        exact = self.completed_failure_output(
+            ((header, details),) + extra_events, summary, ran=ran
+        )
+        unrelated_error = (
+            "ERROR: test_unrelated (test_unrelated.Contract.test_unrelated)",
+            "Traceback (most recent call last):\nRuntimeError: unrelated",
+        )
+        controls = (
+            ("wrong mutation", exact, "mcts_guard_exploration_finite", tests),
+            ("wrong test list", exact, name, tests[:-1]),
+            (
+                "different constructor argument",
+                exact.replace(
+                    "exploration_constant=0, max_depth=1",
+                    "exploration_constant=1.4, max_depth=1",
+                    1,
+                ),
+                name,
+                tests,
+            ),
+            (
+                "different test",
+                exact.replace("test_valid_constructor_values_accepted", "test_other_values", 1),
+                name,
+                tests,
+            ),
+            ("different frame", exact.replace("in __init__", "in helper", 1), name, tests),
+            (
+                "different exception",
+                exact.replace(
+                    "ValueError: exploration_constant must be non-negative",
+                    "ValueError: another constraint",
+                    1,
+                ),
+                name,
+                tests,
+            ),
+            ("zero Ran", exact.replace("Ran 21 tests in", "Ran 0 tests in", 1), name, tests),
+            (
+                "duplicate event",
+                self.completed_failure_output(
+                    ((header, details), (header, details)), "errors=2", ran=22
+                ),
+                name,
+                tests,
+            ),
+            (
+                "additional unrelated error",
+                self.completed_failure_output(
+                    ((header, details), unrelated_error), "errors=2", ran=22
+                ),
+                name,
+                tests,
+            ),
+        )
+        self.assertEqual(
+            cm._classify_test_result(1, exact, name, tests),
+            "killed",
+        )
+        for label, candidate, mutation_name, mutation_tests in controls:
+            with self.subTest(control=label):
+                self.assertEqual(
+                    cm._classify_test_result(1, candidate, mutation_name, mutation_tests),
+                    "inconclusive",
+                )
 
     def test_mcts_goal_type_error_rejects_multiple_errors_and_mixed_counts(self):
         second_error = (
