@@ -2699,6 +2699,30 @@ _MCTS_ITERATIONS_ZERO_EXTRACTION_FRAME = re.compile(
     r'(?m)^\s+File "[^"\r\n]*/test_mcts_planner_extraction_contract\.py", '
     r"line [0-9]+, in _plan\s*$"
 )
+_MCTS_ACTIONS_TEST_ERROR_FRAME = re.compile(
+    r'(?m)^\s+File "[^"\r\n]*/test_mcts_available_actions_contract\.py", '
+    r"line [0-9]+, in test_non_string_items_are_ignored_and_valid_string_is_preserved\s*$"
+)
+_MCTS_ACTIONS_TEST_FAIL_FRAME = re.compile(
+    r'(?m)^\s+File "[^"\r\n]*/test_mcts_available_actions_contract\.py", '
+    r"line [0-9]+, in test_non_string_only_items_do_not_become_actions\s*$"
+)
+_MCTS_ACTIONS_PLAN_FRAME = re.compile(
+    r'(?m)^\s+File "[^"\r\n]*/core/cognitivo/mcts_planner\.py", '
+    r"line [0-9]+, in plan\s*$"
+)
+_MCTS_ACTIONS_RUN_PLAN_FRAME = re.compile(
+    r'(?m)^\s+File "[^"\r\n]*/core/cognitivo/mcts_planner\.py", '
+    r"line [0-9]+, in _run_plan\s*$"
+)
+_MCTS_ACTIONS_EXPAND_FRAME = re.compile(
+    r'(?m)^\s+File "[^"\r\n]*/core/cognitivo/mcts_planner\.py", '
+    r"line [0-9]+, in _expand\s*$"
+)
+_MCTS_ACTIONS_APPLY_FRAME = re.compile(
+    r'(?m)^\s+File "[^"\r\n]*/core/cognitivo/mcts_planner\.py", '
+    r"line [0-9]+, in _apply_action\s*$"
+)
 _SC_DECLARE_EFFECTS_FRAME = re.compile(
     r'(?m)^\s+File "[^"\r\n]*/core/cognitivo/causal_world_model\.py", '
     r"line [0-9]+, in declare_intervention\s*$"
@@ -2911,6 +2935,42 @@ _MUTATION_FAILURE_SIGNATURES = {
                 _MCTS_ITERATIONS_ZERO_PLAN_FRAME,
                 'raise ValueError("max_iterations must be non-negative")',
                 terminal="ValueError: max_iterations must be non-negative",
+            ),
+        ),
+    ),
+    "mcts_filters_non_string_actions": (
+        MCTS_INPUT,
+        (
+            _signature_event(
+                "ERROR",
+                "ERROR: test_non_string_items_are_ignored_and_valid_string_is_preserved "
+                "(test_mcts_available_actions_contract.MCTSAvailableActionsContractTests."
+                "test_non_string_items_are_ignored_and_valid_string_is_preserved)",
+                "Traceback (most recent call last):",
+                _MCTS_ACTIONS_TEST_ERROR_FRAME,
+                "result = planner.plan(",
+                _MCTS_ACTIONS_PLAN_FRAME,
+                "return self._run_plan(",
+                _MCTS_ACTIONS_RUN_PLAN_FRAME,
+                "selected = self._expand(selected)",
+                _MCTS_ACTIONS_EXPAND_FRAME,
+                "new_state = self._apply_action(node.state, action)",
+                _MCTS_ACTIONS_APPLY_FRAME,
+                "effects = self._action_effects.get(action)",
+                terminal="TypeError: unhashable type: 'dict'",
+            ),
+            _signature_event(
+                "FAIL",
+                "FAIL: test_non_string_only_items_do_not_become_actions "
+                "(test_mcts_available_actions_contract.MCTSAvailableActionsContractTests."
+                "test_non_string_only_items_do_not_become_actions)",
+                "Traceback (most recent call last):",
+                _MCTS_ACTIONS_TEST_FAIL_FRAME,
+                "self.assertEqual(result.best_action_sequence, [])",
+                "AssertionError: Lists differ: [None] != []",
+                "First extra element 0:",
+                "- [None]",
+                terminal="+ []",
             ),
         ),
     ),
@@ -3280,6 +3340,7 @@ _MUTATION_EXACT_COUNTS = {
     "mcts_guard_goal_none": {"failures": 0, "errors": 2},
     "mcts_guard_exploration_zero_allowed": {"failures": 0, "errors": 1},
     "mcts_guard_iterations_zero_allowed": {"failures": 0, "errors": 2},
+    "mcts_filters_non_string_actions": {"failures": 1, "errors": 1},
     "cf_explicit_kwargs_ignored": {"failures": 0, "errors": 7},
 }
 
@@ -3291,6 +3352,7 @@ _MUTATION_ALL_EVENTS_MUST_MATCH = frozenset(
         "mcts_guard_goal_none",
         "mcts_guard_exploration_zero_allowed",
         "mcts_guard_iterations_zero_allowed",
+        "mcts_filters_non_string_actions",
         "predictive_module_pulls_monolith",
         "cm_module_pulls_monolith",
         "tr_module_pulls_monolith",
@@ -3671,6 +3733,27 @@ def _classify_test_result(
                 return "inconclusive"
             if (
                 counts not in ({"errors": 2}, {"errors": 2, "failures": 0})
+                or ran_count_value < len(signatures)
+                or len(blocks) != len(signatures)
+                or any(
+                    sum(_signature_event_matches(block, signature) for block in blocks) != 1
+                    for signature in signatures
+                )
+                or any(
+                    not _signature_event_markers_are_ordered(block, signature)
+                    for block in blocks
+                    for signature in signatures
+                    if _signature_event_matches(block, signature)
+                )
+            ):
+                return "inconclusive"
+        if matched_name == "mcts_filters_non_string_actions":
+            try:
+                ran_count_value = _parse_unittest_count(ran_count)
+            except (ValueError, OverflowError):
+                return "inconclusive"
+            if (
+                counts != {"failures": 1, "errors": 1}
                 or ran_count_value < len(signatures)
                 or len(blocks) != len(signatures)
                 or any(

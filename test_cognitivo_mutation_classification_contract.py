@@ -761,6 +761,44 @@ class MutationClassificationContract(unittest.TestCase):
                 "errors=2",
                 21,
             ),
+            (
+                "mcts_filters_non_string_actions",
+                cm.MCTS_INPUT,
+                "ERROR: test_non_string_items_are_ignored_and_valid_string_is_preserved "
+                "(test_mcts_available_actions_contract.MCTSAvailableActionsContractTests."
+                "test_non_string_items_are_ignored_and_valid_string_is_preserved)",
+                'Traceback (most recent call last):\n'
+                '  File "/tmp/tree/test_mcts_available_actions_contract.py", line 22, '
+                'in test_non_string_items_are_ignored_and_valid_string_is_preserved\n'
+                '    result = planner.plan(\n'
+                '  File "/tmp/tree/core/cognitivo/mcts_planner.py", line 565, in plan\n'
+                '    return self._run_plan(goal, initial_state, allowed, max_iterations, start_time, vetoed)\n'
+                '  File "/tmp/tree/core/cognitivo/mcts_planner.py", line 595, in _run_plan\n'
+                '    selected = self._expand(selected)\n'
+                '  File "/tmp/tree/core/cognitivo/mcts_planner.py", line 300, in _expand\n'
+                '    new_state = self._apply_action(node.state, action)\n'
+                '  File "/tmp/tree/core/cognitivo/mcts_planner.py", line 410, in _apply_action\n'
+                '    effects = self._action_effects.get(action) or self._plan_effects.get(action, {})\n'
+                "TypeError: unhashable type: 'dict'",
+                (
+                    (
+                        "FAIL: test_non_string_only_items_do_not_become_actions "
+                        "(test_mcts_available_actions_contract.MCTSAvailableActionsContractTests."
+                        "test_non_string_only_items_do_not_become_actions)",
+                        'Traceback (most recent call last):\n'
+                        '  File "/tmp/tree/test_mcts_available_actions_contract.py", line 40, '
+                        'in test_non_string_only_items_do_not_become_actions\n'
+                        '    self.assertEqual(result.best_action_sequence, [])\n'
+                        'AssertionError: Lists differ: [None] != []\n'
+                        'First extra element 0:\n'
+                        'None\n'
+                        '- [None]\n'
+                        '+ []',
+                    ),
+                ),
+                "failures=1, errors=1",
+                21,
+            ),
         )
 
     def mcts_goal_type_error_output(
@@ -1438,6 +1476,103 @@ class MutationClassificationContract(unittest.TestCase):
             cm._classify_test_result(1, explicit_zero_failures, name, tests),
             "killed",
         )
+
+    def test_mcts_non_string_actions_requires_both_direct_contract_events(self):
+        name, tests, header, details, extra_events, summary, ran = next(
+            case for case in self.confirmed_mutation_signature_cases()
+            if case[0] == "mcts_filters_non_string_actions"
+        )
+        exact = self.completed_failure_output(
+            ((header, details),) + extra_events, summary, ran=ran
+        )
+        unrelated_error = (
+            "ERROR: test_unrelated (test_unrelated.Contract.test_unrelated)",
+            "Traceback (most recent call last):\nRuntimeError: unrelated",
+        )
+        error_only = self.completed_failure_output(((header, details),), "errors=1", ran=1)
+        failure_only = self.completed_failure_output(extra_events, "failures=1", ran=1)
+        duplicate_error = self.completed_failure_output(
+            ((header, details), (header, details)), "errors=2", ran=2
+        )
+        duplicate_failure = self.completed_failure_output(
+            (extra_events[0], extra_events[0]), "failures=2", ran=2
+        )
+        reordered_error_details = details.replace(
+            '  File "/tmp/tree/core/cognitivo/mcts_planner.py", line 410, in _apply_action\n'
+            '    effects = self._action_effects.get(action) or self._plan_effects.get(action, {})',
+            '    effects = self._action_effects.get(action) or self._plan_effects.get(action, {})\n'
+            '  File "/tmp/tree/core/cognitivo/mcts_planner.py", line 410, in _apply_action',
+            1,
+        )
+        reordered_error_traceback = exact.replace(details, reordered_error_details, 1)
+        unrelated_failure = (
+            "FAIL: test_unrelated (test_unrelated.Contract.test_unrelated)",
+            "Traceback (most recent call last):\nAssertionError: unrelated",
+        )
+        controls = (
+            ("wrong mutation", exact, "mcts_filters_string_actions", tests),
+            ("wrong test list", exact, name, tests[:-1]),
+            ("only unhashable-container error", error_only, name, tests),
+            ("only non-string action assertion", failure_only, name, tests),
+            ("duplicate ERROR instead of FAIL", duplicate_error, name, tests),
+            ("duplicate FAIL instead of ERROR", duplicate_failure, name, tests),
+            ("traceback markers out of order", reordered_error_traceback, name, tests),
+            (
+                "different exception",
+                exact.replace("TypeError: unhashable type: 'dict'", "TypeError: other", 1),
+                name,
+                tests,
+            ),
+            (
+                "different assertion value",
+                exact.replace("AssertionError: Lists differ: [None] != []", "AssertionError: other", 1),
+                name,
+                tests,
+            ),
+            (
+                "different failure test",
+                exact.replace("test_non_string_only_items_do_not_become_actions", "test_other", 1),
+                name,
+                tests,
+            ),
+            ("Ran below distinct event count", exact.replace("Ran 21 tests in", "Ran 1 test in", 1), name, tests),
+            (
+                "additional unrelated error",
+                self.completed_failure_output(
+                    ((header, details),) + extra_events + (unrelated_error,),
+                    "failures=1, errors=2",
+                    ran=22,
+                ),
+                name,
+                tests,
+            ),
+            (
+                "additional unrelated failure",
+                self.completed_failure_output(
+                    ((header, details),) + extra_events + (unrelated_failure,),
+                    "failures=2, errors=1",
+                    ran=22,
+                ),
+                name,
+                tests,
+            ),
+        )
+        self.assertEqual(cm._classify_test_result(1, exact, name, tests), "killed")
+        for label, candidate, mutation_name, mutation_tests in controls:
+            with self.subTest(control=label):
+                self.assertEqual(
+                    cm._classify_test_result(1, candidate, mutation_name, mutation_tests),
+                    "inconclusive",
+                )
+        with mock.patch.object(
+            cm,
+            "_parse_unittest_count",
+            side_effect=[1, 1, ValueError("too many digits")],
+        ):
+            self.assertEqual(
+                cm._classify_test_result(1, exact, name, tests),
+                "inconclusive",
+            )
 
     def test_mcts_goal_type_error_rejects_multiple_errors_and_mixed_counts(self):
         second_error = (
