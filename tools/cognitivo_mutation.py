@@ -2742,6 +2742,22 @@ _CF_EXPLICIT_KWARGS_FRAME = re.compile(
 _CF_EXPLICIT_KWARGS_EXCEPTION = (
     "TypeError: explore_what_if requires question= or both situation= and intervention="
 )
+_CF_WHAT_IF_SKIPS_COMPARE_TEST_FRAME = re.compile(
+    r'(?m)^\s+File "[^"\r\n]*/test_counterfactual_extraction_contract\.py", '
+    r"line [0-9]+, in test_golden_sha_matches_main_measurement\s*$"
+)
+_CF_WHAT_IF_GOLDEN_SHA_FRAME = re.compile(
+    r'(?m)^\s+File "[^"\r\n]*/test_counterfactual_extraction_contract\.py", '
+    r"line [0-9]+, in golden_sha\s*$"
+)
+_CF_WHAT_IF_GOLDEN_PAYLOAD_FRAME = re.compile(
+    r'(?m)^\s+File "[^"\r\n]*/test_counterfactual_extraction_contract\.py", '
+    r"line [0-9]+, in golden_payload\s*$"
+)
+_CF_WHAT_IF_SKIPS_COMPARE_FRAME = re.compile(
+    r'(?m)^\s+File "[^"\r\n]*/core/cognitivo/counterfactual\.py", '
+    r"line [0-9]+, in explore_what_if\s*$"
+)
 _DECISION_CYCLE_FRAME = re.compile(
     r'(?m)^\s+File "[^"\r\n]*/core/cognitivo/decision_cycle\.py", '
     r"line [0-9]+, in _decide\s*$"
@@ -3330,6 +3346,30 @@ _MUTATION_FAILURE_SIGNATURES = {
             ),
         ),
     ),
+    "cf_what_if_skips_compare": (
+        ("test_counterfactual_extraction_contract.py",),
+        (
+            _signature_event(
+                "ERROR",
+                "ERROR: test_golden_sha_matches_main_measurement "
+                "(test_counterfactual_extraction_contract.CounterfactualExtractionContractTests."
+                "test_golden_sha_matches_main_measurement)",
+                "Traceback (most recent call last):",
+                _CF_WHAT_IF_SKIPS_COMPARE_TEST_FRAME,
+                "self.assertEqual(golden_sha(_module()), GOLDEN_SHA256)",
+                _CF_WHAT_IF_GOLDEN_SHA_FRAME,
+                "json.dumps(golden_payload(mod), sort_keys=True, default=str).encode()",
+                _CF_WHAT_IF_GOLDEN_PAYLOAD_FRAME,
+                'what = eng.explore_what_if("What if we isolate the host?")',
+                _CF_WHAT_IF_SKIPS_COMPARE_FRAME,
+                '"insights": comparison.insights_learned,',
+                terminal=(
+                    "AttributeError: 'CounterfactualScenario' object has no attribute "
+                    "'insights_learned'"
+                ),
+            ),
+        ),
+    ),
 }
 
 _MUTATION_EXACT_COUNTS = {
@@ -3342,6 +3382,7 @@ _MUTATION_EXACT_COUNTS = {
     "mcts_guard_iterations_zero_allowed": {"failures": 0, "errors": 2},
     "mcts_filters_non_string_actions": {"failures": 1, "errors": 1},
     "cf_explicit_kwargs_ignored": {"failures": 0, "errors": 7},
+    "cf_what_if_skips_compare": {"failures": 0, "errors": 1},
 }
 
 _MUTATION_ALL_EVENTS_MUST_MATCH = frozenset(
@@ -3359,6 +3400,7 @@ _MUTATION_ALL_EVENTS_MUST_MATCH = frozenset(
         "episodic_module_pulls_monolith",
         "mcts_module_pulls_monolith",
         "cf_explicit_kwargs_ignored",
+        "cf_what_if_skips_compare",
     }
 )
 
@@ -3775,6 +3817,14 @@ def _classify_test_result(
             return "inconclusive"
         exact_counts = _MUTATION_EXACT_COUNTS.get(matched_name)
         if exact_counts is not None and any(counts.get(key, 0) != value for key, value in exact_counts.items()):
+            return "inconclusive"
+        if matched_name == "cf_what_if_skips_compare" and (
+            ran_count != "4"
+            or not ran_lines[0].group(0).startswith("Ran 4 tests in ")
+            or counts != {"errors": 1}
+            or len(blocks) != 1
+            or not _signature_event_markers_are_ordered(blocks[0], signatures[0])
+        ):
             return "inconclusive"
         return "killed"
     if mutation_name in _MUTATION_FAILURE_SIGNATURES:

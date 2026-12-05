@@ -1923,6 +1923,176 @@ class MutationClassificationContract(unittest.TestCase):
         )
         self.assertEqual((result["status"], result["matches"]), ("not_applied", 0))
 
+    def test_cf_what_if_skips_compare_is_killed_only_by_exact_complete_signature(self):
+        name = "cf_what_if_skips_compare"
+        tests = ("test_counterfactual_extraction_contract.py",)
+        root = "/tmp/nexus-cognitivo-mutation-test/repo0"
+        header = (
+            "ERROR: test_golden_sha_matches_main_measurement "
+            "(test_counterfactual_extraction_contract.CounterfactualExtractionContractTests."
+            "test_golden_sha_matches_main_measurement)"
+        )
+        details = (
+            "Traceback (most recent call last):\n"
+            f'  File "{root}/test_counterfactual_extraction_contract.py", line 128, '
+            "in test_golden_sha_matches_main_measurement\n"
+            "    self.assertEqual(golden_sha(_module()), GOLDEN_SHA256)\n"
+            f'  File "{root}/test_counterfactual_extraction_contract.py", line 102, in golden_sha\n'
+            "    json.dumps(golden_payload(mod), sort_keys=True, default=str).encode()\n"
+            f'  File "{root}/test_counterfactual_extraction_contract.py", line 72, '
+            "in golden_payload\n"
+            '    what = eng.explore_what_if("What if we isolate the host?")\n'
+            f'  File "{root}/core/cognitivo/counterfactual.py", line 569, in explore_what_if\n'
+            '    "insights": comparison.insights_learned,\n'
+            "AttributeError: 'CounterfactualScenario' object has no attribute 'insights_learned'"
+        )
+        output = self.completed_failure_output(((header, details),), "errors=1", ran=4)
+
+        with mock.patch.object(cm, "run_tests", return_value=(1, output)) as run:
+            result = cm.evaluate_mutation(self.root, self.mutation(name, tests=tests))
+        run.assert_called_once()
+        self.assertEqual(run.call_args.args[1], tests)
+        self.assertEqual(result["status"], "killed")
+
+        unrelated_error = (
+            "ERROR: test_independent (test_unrelated.Contract.test_independent)",
+            "Traceback (most recent call last):\nRuntimeError: unrelated",
+        )
+        unrelated_failure = (
+            "FAIL: test_independent (test_unrelated.Contract.test_independent)",
+            "Traceback (most recent call last):\nAssertionError: unrelated",
+        )
+        reordered_details = details.replace(
+            "    json.dumps(golden_payload(mod), sort_keys=True, default=str).encode()\n"
+            f'  File "{root}/test_counterfactual_extraction_contract.py", line 72, '
+            "in golden_payload\n"
+            '    what = eng.explore_what_if("What if we isolate the host?")\n',
+            '    what = eng.explore_what_if("What if we isolate the host?")\n'
+            f'  File "{root}/test_counterfactual_extraction_contract.py", line 72, '
+            "in golden_payload\n"
+            "    json.dumps(golden_payload(mod), sort_keys=True, default=str).encode()\n",
+            1,
+        )
+        missing_golden_sha_frame = details.replace(
+            f'  File "{root}/test_counterfactual_extraction_contract.py", line 102, in golden_sha\n',
+            "",
+            1,
+        )
+        missing_golden_payload_frame = details.replace(
+            f'  File "{root}/test_counterfactual_extraction_contract.py", line 72, in golden_payload\n',
+            "",
+            1,
+        )
+        unexpected_success = output.replace(
+            "Ran 4 tests in 0.001s\n\nFAILED (errors=1)\n",
+            "UNEXPECTED SUCCESS: test_independent (test_unrelated.Contract.test_independent)\n"
+            "Ran 4 tests in 0.001s\n\nFAILED (errors=1, unexpected successes=1)\n",
+        )
+        controls = (
+            ("wrong mutation name", output, name + "_other", tests),
+            ("wrong test tuple", output, name, ()),
+            (
+                "different contract test",
+                output.replace("test_golden_sha_matches_main_measurement", "test_nearby", 1),
+                name,
+                tests,
+            ),
+            (
+                "different what-if call",
+                output.replace("What if we isolate the host?", "What if?", 1),
+                name,
+                tests,
+            ),
+            (
+                "different implementation frame",
+                output.replace("/core/cognitivo/counterfactual.py", "/core/cognitivo/other.py", 1),
+                name,
+                tests,
+            ),
+            (
+                "different terminal exception",
+                output.replace("CounterfactualScenario", "OutcomeComparison", 1),
+                name,
+                tests,
+            ),
+            ("wrong Ran count", output.replace("Ran 4 tests", "Ran 3 tests", 1), name, tests),
+            (
+                "extra summary field",
+                output.replace("errors=1", "errors=1, skipped=1", 1),
+                name,
+                tests,
+            ),
+            (
+                "duplicate target error",
+                self.completed_failure_output(((header, details), (header, details)), "errors=2", ran=5),
+                name,
+                tests,
+            ),
+            (
+                "additional unrelated error",
+                self.completed_failure_output(
+                    ((header, details), unrelated_error), "errors=2", ran=5
+                ),
+                name,
+                tests,
+            ),
+            (
+                "additional assertion failure",
+                self.completed_failure_output(
+                    ((header, details), unrelated_failure),
+                    "errors=1, failures=1",
+                    ran=5,
+                ),
+                name,
+                tests,
+            ),
+            ("unexpected success", unexpected_success, name, tests),
+            (
+                "missing golden_sha frame",
+                self.completed_failure_output(
+                    ((header, missing_golden_sha_frame),), "errors=1", ran=4
+                ),
+                name,
+                tests,
+            ),
+            (
+                "missing golden_payload frame",
+                self.completed_failure_output(
+                    ((header, missing_golden_payload_frame),), "errors=1", ran=4
+                ),
+                name,
+                tests,
+            ),
+            (
+                "missing direct source marker",
+                self.completed_failure_output(
+                    ((header, details.replace('    "insights": comparison.insights_learned,\n', "")),),
+                    "errors=1",
+                    ran=4,
+                ),
+                name,
+                tests,
+            ),
+            (
+                "missing unittest summaries",
+                output[: output.index("Ran 4 tests")],
+                name,
+                tests,
+            ),
+            (
+                "out-of-order traceback evidence",
+                self.completed_failure_output(((header, reordered_details),), "errors=1", ran=4),
+                name,
+                tests,
+            ),
+        )
+        for label, candidate, mutation_name, mutation_tests in controls:
+            with self.subTest(control=label):
+                self.assertEqual(
+                    cm._classify_test_result(1, candidate, mutation_name, mutation_tests),
+                    "inconclusive",
+                )
+
     def test_cf_explicit_kwargs_mutation_applies_once_and_stays_valid_python(self):
         entries = [m for m in cm.MUTATIONS if m.name == "cf_explicit_kwargs_ignored"]
         self.assertEqual(len(entries), 1)
