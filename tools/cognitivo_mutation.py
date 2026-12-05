@@ -2666,53 +2666,486 @@ def preflight_catalog(mutations: list[Mutation], root: Path) -> tuple[str, ...]:
     return tuple(errors)
 
 
-_UNITTEST_RAN = re.compile(r"(?m)^Ran \d+ tests? in \d+(?:\.\d+)?s\s*$")
+_UNITTEST_RAN = re.compile(r"(?m)^Ran (\d+) tests? in \d+(?:\.\d+)?s\s*$")
+_UNITTEST_RAN_LINE = re.compile(r"(?m)^Ran\b.*$")
 _UNITTEST_FAILED = re.compile(r"(?m)^FAILED \(([^()\r\n]+)\)\s*$")
-_UNITTEST_OK = re.compile(r"(?m)^OK(?: \([^()\r\n]*\))?\s*$")
-_UNITTEST_COUNT = re.compile(r"(failures|errors)=(\d+)")
+_UNITTEST_OK = re.compile(r"(?m)^OK(?: \(([^()\r\n]*)\))?\s*$")
+_UNITTEST_OK_LINE = re.compile(r"(?m)^OK(?:\b.*)?$")
+_UNITTEST_FAILED_LINE = re.compile(r"(?m)^FAILED.*$")
+_UNITTEST_EVENT = re.compile(r"(?m)^(FAIL|ERROR):[^\r\n]*$")
+_MCTS_GOAL_TYPE_ERROR_HEADER = (
+    "ERROR: test_non_string_goal_rejected "
+    "(test_mcts_planner_input_contract.MCTSPlannerPlanContractTests.test_non_string_goal_rejected)"
+)
+_MCTS_GOAL_TYPE_FRAME = re.compile(
+    r'(?m)^\s+File "[^"\r\n]*/core/cognitivo/mcts_planner\.py", '
+    r"line [0-9]+, in _get_initial_state\s*$"
+)
+_MCTS_GOAL_TYPE_EXCEPTION = "AttributeError: 'int' object has no attribute 'lower'"
+_DECISION_CYCLE_FRAME = re.compile(
+    r'(?m)^\s+File "[^"\r\n]*/core/cognitivo/decision_cycle\.py", '
+    r"line [0-9]+, in _decide\s*$"
+)
+_ACTION_EFFECTS_LOOKUP_FRAME = re.compile(
+    r'(?m)^\s+File "[^"\r\n]*/core/cognitivo/action_effects\.py", '
+    r"line [0-9]+, in veto_lookup\s*$"
+)
+_ACTION_EFFECTS_VETO_KEY_FRAME = re.compile(
+    r'(?m)^\s+File "[^"\r\n]*/core/cognitivo/action_effects\.py", '
+    r"line [0-9]+, in veto_key\s*$"
+)
+_VETO_HASH_FRAME = re.compile(
+    r'(?m)^\s+File "[^"\r\n]*/test_red_pr157_pearl\.py", '
+    r"line [0-9]+, in __hash__\s*$"
+)
 
 
-def _classify_test_result(exit_code: int, output: str) -> str:
+def _signature_event(kind: str, header: str, *markers: str | re.Pattern, terminal: str | None = None):
+    return kind, header, markers, terminal
+
+
+_MUTATION_FAILURE_SIGNATURES = {
+    "mcts_guard_goal_type": (
+        MCTS_INPUT,
+        (
+            _signature_event(
+                "ERROR",
+                _MCTS_GOAL_TYPE_ERROR_HEADER,
+                "Traceback (most recent call last):",
+                'self._rejects(TypeError, "goal", goal=42)',
+                _MCTS_GOAL_TYPE_FRAME,
+                terminal=_MCTS_GOAL_TYPE_EXCEPTION,
+            ),
+        ),
+    ),
+    "vk_dc_query_none_canonical_vetoed": (
+        VK_TESTS,
+        (
+            _signature_event(
+                "ERROR",
+                "ERROR: test_proposal_that_does_not_canonicalize_is_not_vetoed_by_it "
+                "(test_veto_key_precedence_contract.DecisionCycleVetoTests."
+                "test_proposal_that_does_not_canonicalize_is_not_vetoed_by_it)",
+                _DECISION_CYCLE_FRAME,
+                "blocked[key] = rejects[canonical]",
+                terminal="KeyError: None",
+            ),
+        ),
+    ),
+    "vk_lookup_non_str_hashed": (
+        VK2_TESTS,
+        (
+            _signature_event(
+                "ERROR",
+                "ERROR: test_veto_lookup_nao_chama_hash_de_nao_str "
+                "(test_red_pr157_pearl.S3EntradaNaoStrNaoChamaMetodoDoChamador."
+                "test_veto_lookup_nao_chama_hash_de_nao_str)",
+                _ACTION_EFFECTS_LOOKUP_FRAME,
+                "if action in vetoes:",
+                _VETO_HASH_FRAME,
+                'raise RuntimeError("__hash__ chamado em candidato não-str")',
+                terminal='RuntimeError: __hash__ chamado em candidato não-str',
+            ),
+        ),
+    ),
+    "vk_non_str_accepted": (
+        VK_TESTS,
+        (
+            _signature_event(
+                "ERROR",
+                "ERROR: test_veto_key_contrato "
+                "(test_red_pr156_veto_names.C3C6Chave.test_veto_key_contrato)",
+                _ACTION_EFFECTS_VETO_KEY_FRAME,
+                'str.__str__(name)',
+                terminal=(
+                    "TypeError: descriptor '__str__' requires a 'str' object but received a 'NoneType'"
+                ),
+            ),
+            _signature_event(
+                "ERROR",
+                "ERROR: test_key_that_does_not_canonicalize_stays_exact_only "
+                "(test_veto_key_precedence_contract.VetoLookupTests."
+                "test_key_that_does_not_canonicalize_stays_exact_only)",
+                _ACTION_EFFECTS_VETO_KEY_FRAME,
+                'str.__str__(name)',
+                terminal=(
+                    "TypeError: descriptor '__str__' requires a 'str' object but received a 'NoneType'"
+                ),
+            ),
+        ),
+    ),
+    "episodic_search_rejects_non_string_query": (
+        LIKE_LITERAL,
+        (
+            _signature_event(
+                "FAIL",
+                "FAIL: test_el1_invalid_query_with_zero_limit_raises_before_sql "
+                "(test_episodic_like_literal_contract.EpisodicZeroLimitValidationContractTests."
+                "test_el1_invalid_query_with_zero_limit_raises_before_sql) (query=1.5)",
+                'self.assertRaisesRegex(TypeError, "query must be a string")',
+                terminal="AssertionError: TypeError not raised",
+            ),
+        ),
+    ),
+    "episodic_search_rejects_boolean_and_non_integer_limit": (
+        LIMITS,
+        (
+            _signature_event(
+                "FAIL",
+                "FAIL: test_boolean_and_non_integer_limits_are_rejected_before_sql "
+                "(test_episodic_memory_search_limits_contract.EpisodicMemorySearchLimitContractTests."
+                "test_boolean_and_non_integer_limits_are_rejected_before_sql)",
+                "self.assertEqual(statements, [])",
+                "AssertionError: Lists differ:",
+                "!= []",
+            ),
+            _signature_event(
+                "FAIL",
+                "FAIL: test_invalid_limits_are_rejected_and_zero_returns_empty "
+                "(test_episodic_memory_extraction_contract.EpisodicMemoryExtractionContractTests."
+                "test_invalid_limits_are_rejected_and_zero_returns_empty) (limit=True)",
+                "self.assertRaises(TypeError)",
+                terminal="AssertionError: TypeError not raised",
+            ),
+        ),
+    ),
+    "predictive_level_type_unchecked": (
+        PC_LEVEL,
+        (
+            _signature_event(
+                "FAIL",
+                "FAIL: test_non_integer_levels_are_not_stored "
+                "(test_predictive_level_weight_contract.PredictiveLevelContractTests."
+                "test_non_integer_levels_are_not_stored) (level=1)",
+                'self.assertRaisesRegex(TypeError, "prediction level must be an int")',
+                terminal="AssertionError: TypeError not raised",
+            ),
+            _signature_event(
+                "FAIL",
+                "FAIL: test_non_integer_levels_are_not_stored "
+                "(test_predictive_level_weight_contract.PredictiveLevelContractTests."
+                "test_non_integer_levels_are_not_stored) (level='1')",
+                '"prediction level must be an int" does not match',
+                "'<' not supported between instances of 'str' and 'int'",
+            ),
+            _signature_event(
+                "FAIL",
+                "FAIL: test_non_integer_levels_are_not_stored "
+                "(test_predictive_level_weight_contract.PredictiveLevelContractTests."
+                "test_non_integer_levels_are_not_stored) (level=b'1')",
+                '"prediction level must be an int" does not match',
+                "'<' not supported between instances of 'bytes' and 'int'",
+            ),
+        ),
+    ),
+    "sr_claim_items_dropped": (
+        SR_TESTS,
+        (
+            _signature_event(
+                "FAIL",
+                "FAIL: test_forged_claim_stays_out_of_verified_state_and_is_structured "
+                "(test_scm_review_addendum_contract.SC13VerifiedStateIsSeparate."
+                "test_forged_claim_stays_out_of_verified_state_and_is_structured) (k=18)",
+                "self.assertEqual(result.claim_items,",
+                "AssertionError: Lists differ: [] != [",
+                "'source': 'free_text'",
+            ),
+            _signature_event(
+                "FAIL",
+                "FAIL: test_forged_claim_stays_out_of_verified_state_and_is_structured "
+                "(test_scm_review_addendum_contract.SC13VerifiedStateIsSeparate."
+                "test_forged_claim_stays_out_of_verified_state_and_is_structured) (k=19)",
+                "self.assertEqual(result.claim_items,",
+                "AssertionError: Lists differ: [] != [",
+                "'source': 'free_text'",
+            ),
+        ),
+    ),
+    "cf_plausibility_empty_uses_length": (
+        ("test_counterfactual_plausibility_contract.py",),
+        (
+            _signature_event(
+                "FAIL",
+                "FAIL: test_empty_intervention_is_floor_even_with_support "
+                "(test_counterfactual_plausibility_contract.CounterfactualPlausibilityContractTests."
+                "test_empty_intervention_is_floor_even_with_support) (intervention='', graph=True)",
+                "_close(self, score, 0.1)",
+                terminal="AssertionError: False is not true : 0.6499999999999999",
+            ),
+            _signature_event(
+                "FAIL",
+                "FAIL: test_empty_intervention_is_floor_even_with_support "
+                "(test_counterfactual_plausibility_contract.CounterfactualPlausibilityContractTests."
+                "test_empty_intervention_is_floor_even_with_support) (intervention='   ', graph=False)",
+                "_close(self, score, 0.1)",
+                terminal="AssertionError: False is not true : 0.44999999999999996",
+            ),
+            _signature_event(
+                "FAIL",
+                "FAIL: test_empty_intervention_is_floor_even_with_support "
+                "(test_counterfactual_plausibility_contract.CounterfactualPlausibilityContractTests."
+                "test_empty_intervention_is_floor_even_with_support) (intervention='   ', graph=True)",
+                "_close(self, score, 0.1)",
+                terminal="AssertionError: False is not true : 0.6499999999999999",
+            ),
+        ),
+    ),
+}
+
+_MUTATION_EXACT_COUNTS = {
+    "mcts_guard_goal_type": {"failures": 0, "errors": 1},
+}
+
+_HARNESS_FAILURE_SIGNATURES = {
+    "cm_stats_dimensions_dropped": (
+        ("test_contextual_memory_contract.py",),
+        _signature_event(
+            "ERROR",
+            "ERROR: test_wrong_golden_fails_cm6_and_exits_1 "
+            "(test_contextual_memory_contract.ContextualMemoryHarnessNegativeContractTests."
+            "test_wrong_golden_fails_cm6_and_exits_1)",
+            re.compile(
+                r'(?m)^\s+File "[^"\r\n]*/tools/cognitivo_eval\.py", '
+                r"line [0-9]+, in contextual_memory_source_text\s*$"
+            ),
+            "src.index(_CM_END, idx)",
+            terminal="ValueError: substring not found",
+        ),
+    ),
+    "sn_stats_avg_floor_two": (
+        ("test_semantic_networks_contract.py",),
+        _signature_event(
+            "ERROR",
+            "ERROR: test_wrong_golden_fails_sn6_and_exits_1 "
+            "(test_semantic_networks_contract.SemanticNetworksHarnessNegativeContractTests."
+            "test_wrong_golden_fails_sn6_and_exits_1)",
+            re.compile(
+                r'(?m)^\s+File "[^"\r\n]*/tools/cognitivo_eval\.py", '
+                r"line [0-9]+, in semantic_networks_source_text\s*$"
+            ),
+            "src.index(_SN_END, idx)",
+            terminal="ValueError: substring not found",
+        ),
+    ),
+    "sn_stats_avg_only_active": (
+        ("test_semantic_networks_contract.py",),
+        _signature_event(
+            "ERROR",
+            "ERROR: test_wrong_golden_fails_sn6_and_exits_1 "
+            "(test_semantic_networks_contract.SemanticNetworksHarnessNegativeContractTests."
+            "test_wrong_golden_fails_sn6_and_exits_1)",
+            re.compile(
+                r'(?m)^\s+File "[^"\r\n]*/tools/cognitivo_eval\.py", '
+                r"line [0-9]+, in semantic_networks_source_text\s*$"
+            ),
+            "src.index(_SN_END, idx)",
+            terminal="ValueError: substring not found",
+        ),
+    ),
+    "tr_stats_relations_zero": (
+        ("test_temporal_reasoning_contract.py",),
+        _signature_event(
+            "ERROR",
+            "ERROR: test_wrong_golden_fails_tr6_and_exits_1 "
+            "(test_temporal_reasoning_contract.TemporalReasoningHarnessNegativeContractTests."
+            "test_wrong_golden_fails_tr6_and_exits_1)",
+            re.compile(
+                r'(?m)^\s+File "[^"\r\n]*/tools/cognitivo_eval\.py", '
+                r"line [0-9]+, in temporal_reasoning_source_text\s*$"
+            ),
+            "src.index(_TR_END, idx)",
+            terminal="ValueError: substring not found",
+        ),
+    ),
+}
+
+
+def _parse_unittest_count(value: str) -> int:
+    """Converte um contador unittest; a classificação trata falhas de parsing."""
+    return int(value)
+
+
+def _valid_unittest_ok_summary(summary: str) -> bool:
+    """Aceita em OK somente os contadores não negativos documentados pelo unittest."""
+    parsed = _UNITTEST_OK.fullmatch(summary)
+    if parsed is None:
+        return False
+    fields = parsed.group(1)
+    if fields is None:
+        return True
+    seen = set()
+    for field in fields.split(","):
+        count = re.fullmatch(r"(skipped|expected failures)=([0-9]+)", field.strip())
+        if count is None or count.group(1) in seen:
+            return False
+        seen.add(count.group(1))
+    return True
+
+
+def _unittest_event_blocks(output: str, ran_start: int):
+    events = list(_UNITTEST_EVENT.finditer(output))
+    blocks = []
+    for index, event in enumerate(events):
+        if event.start() >= ran_start:
+            continue
+        end = events[index + 1].start() if index + 1 < len(events) else ran_start
+        end = min(end, ran_start)
+        blocks.append((event.group(1), event.group(0), output[event.end() : end]))
+    return blocks
+
+
+def _signature_event_matches(block, signature) -> bool:
+    _, header, _, _ = signature
+    _, actual_header, _ = block
+    return actual_header == header and _signature_event_family_matches(block, signature)
+
+
+def _signature_event_family_matches(block, signature) -> bool:
+    kind, _, markers, terminal = signature
+    actual_kind, _, details = block
+    if actual_kind != kind:
+        return False
+    for marker in markers:
+        if isinstance(marker, str):
+            if marker not in details:
+                return False
+        elif marker.search(details) is None:
+            return False
+    if terminal is not None:
+        final_lines = [
+            line.strip()
+            for line in details.splitlines()
+            if line.strip() and re.fullmatch(r"[-=]{5,}", line.strip()) is None
+        ]
+        if not final_lines or final_lines[-1] != terminal or details.count(terminal) != 1:
+            return False
+    return True
+
+
+def _matching_mutation_signatures(output: str, ran_start: int) -> list[str]:
+    blocks = _unittest_event_blocks(output, ran_start)
+    return [
+        name
+        for name, (_, signatures) in _MUTATION_FAILURE_SIGNATURES.items()
+        if any(
+            _signature_event_matches(block, signature)
+            for block in blocks
+            for signature in signatures
+        )
+    ]
+
+
+def _unittest_event_counts_match(output: str, ran_start: int, counts: dict[str, int]) -> bool:
+    events = list(_UNITTEST_EVENT.finditer(output))
+    if any(event.start() >= ran_start for event in events):
+        return False
+    failures = sum(event.group(1) == "FAIL" for event in events)
+    errors = sum(event.group(1) == "ERROR" for event in events)
+    return failures == counts.get("failures", 0) and errors == counts.get("errors", 0)
+
+
+def _classify_test_result(
+    exit_code: int,
+    output: str,
+    mutation_name: str | None = None,
+    mutation_tests: tuple[str, ...] | None = None,
+) -> str:
     """Classifica somente execuções completas com evidência explícita do unittest."""
     if isinstance(exit_code, bool) or not isinstance(exit_code, int) or not isinstance(output, str):
         return "inconclusive"
     if exit_code == 124:
         return "inconclusive"
-    if len(_UNITTEST_RAN.findall(output)) != 1:
+    ran_lines = list(_UNITTEST_RAN_LINE.finditer(output))
+    ran_summaries = list(_UNITTEST_RAN.finditer(output))
+    if (
+        len(ran_lines) != 1
+        or len(ran_summaries) != 1
+        or ran_lines[0].start() != ran_summaries[0].start()
+    ):
         return "inconclusive"
 
     if exit_code == 0:
-        if len(_UNITTEST_OK.findall(output)) == 1 and not _UNITTEST_FAILED.search(output):
+        ok_summaries = list(_UNITTEST_OK_LINE.finditer(output))
+        ran_count = ran_summaries[0].group(1)
+        if (
+            ran_count.isascii()
+            and ran_count.isdecimal()
+            and ran_count.lstrip("0")
+            and len(ok_summaries) == 1
+            and ran_summaries[0].start() < ok_summaries[0].start()
+            and _valid_unittest_ok_summary(ok_summaries[0].group(0))
+            and not _UNITTEST_FAILED_LINE.search(output)
+        ):
             return "survived"
         return "inconclusive"
+    if exit_code != 1:
+        return "inconclusive"
 
+    ran_count = ran_summaries[0].group(1)
+    if not ran_count.isascii() or not ran_count.isdecimal() or not ran_count.lstrip("0"):
+        return "inconclusive"
+
+    failed_lines = list(_UNITTEST_FAILED_LINE.finditer(output))
     failed_summaries = list(_UNITTEST_FAILED.finditer(output))
-    if len(failed_summaries) != 1:
+    if (
+        len(failed_lines) != 1
+        or len(failed_summaries) != 1
+        or failed_lines[0].start() != failed_summaries[0].start()
+        or ran_summaries[0].start() >= failed_lines[0].start()
+    ):
         return "inconclusive"
     counts = {}
     for field in failed_summaries[0].group(1).split(","):
-        match = re.fullmatch(r"(failures|errors|skipped)=([0-9]+)", field.strip())
+        match = re.fullmatch(r"(failures|errors|skipped|expected failures)=([0-9]+)", field.strip())
         if match is None or match.group(1) in counts:
             return "inconclusive"
-        counts[match.group(1)] = int(match.group(2))
+        try:
+            counts[match.group(1)] = _parse_unittest_count(match.group(2))
+        except (ValueError, OverflowError):
+            return "inconclusive"
     failures = counts.get("failures", 0)
     errors = counts.get("errors", 0)
 
+    matching_signatures = _matching_mutation_signatures(output, ran_summaries[0].start())
+    if matching_signatures:
+        if len(matching_signatures) != 1:
+            return "inconclusive"
+        matched_name = matching_signatures[0]
+        expected_tests, _ = _MUTATION_FAILURE_SIGNATURES[matched_name]
+        if (
+            mutation_name != matched_name
+            or not isinstance(mutation_tests, tuple)
+            or mutation_tests != expected_tests
+            or not _unittest_event_counts_match(output, ran_summaries[0].start(), counts)
+        ):
+            return "inconclusive"
+        exact_counts = _MUTATION_EXACT_COUNTS.get(matched_name)
+        if exact_counts is not None and any(counts.get(key, 0) != value for key, value in exact_counts.items()):
+            return "inconclusive"
+        return "killed"
+    if mutation_name in _MUTATION_FAILURE_SIGNATURES:
+        return "inconclusive"
+
+    harness_signature = _HARNESS_FAILURE_SIGNATURES.get(mutation_name)
+    if harness_signature is not None:
+        expected_tests, signature = harness_signature
+        blocks = _unittest_event_blocks(output, ran_summaries[0].start())
+        if (
+            mutation_tests == expected_tests
+            and failures == 0
+            and errors > 0
+            and all(count == 0 for field, count in counts.items() if field != "errors")
+            and len(blocks) == errors
+            and all(block[0] == "ERROR" for block in blocks)
+            and sum(_signature_event_matches(block, signature) for block in blocks) == 1
+            and all(_signature_event_family_matches(block, signature) for block in blocks)
+            and _unittest_event_counts_match(output, ran_summaries[0].start(), counts)
+        ):
+            return "harness_failure"
+        return "inconclusive"
+
     if failures > 0 and errors == 0:
         return "killed"
-    extractor_signatures = (
-        "src.index(_CM_END, idx)",
-        "src.index(_SN_END, idx)",
-        "src.index(_TR_END, idx)",
-    )
-    if (
-        failures == 0
-        and errors > 0
-        and "tools/cognitivo_eval.py" in output
-        and any(signature in output for signature in extractor_signatures)
-        and "ValueError: substring not found" in output
-    ):
-        return "harness_failure"
     return "inconclusive"
 
 
@@ -2733,7 +3166,7 @@ def evaluate_mutation(workdir: Path, m: Mutation) -> dict:
         "name": m.name,
         "target": m.target,
         "tests": list(m.tests),
-        "status": _classify_test_result(code, output),
+        "status": _classify_test_result(code, output, m.name, m.tests),
         "exit_code": code,
         "duration_seconds": round(time.time() - started, 3),
         "output_tail": output[-3000:],

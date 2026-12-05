@@ -31,24 +31,296 @@ class MutationClassificationContract(unittest.TestCase):
     def tearDown(self):
         self._tmp.cleanup()
 
-    def mutation(self, name, needle="def f():\n    return 1", replacement="def f():\n    return 2"):
-        return Mutation(name, "mod.py", needle, replacement, TESTS)
+    def mutation(self, name, needle="def f():\n    return 1", replacement="def f():\n    return 2", tests=TESTS):
+        return Mutation(name, "mod.py", needle, replacement, tests)
 
-    def test_extractor_crash_is_not_a_behavioral_kill(self):
-        output = (
-            'ERROR: test_f (test_mod.Contract.test_f)\n'
-            'Traceback (most recent call last):\n'
-            '  File "/tmp/repo/tools/cognitivo_eval.py", line 64, in _extract\n'
-            '    idx = src.index(_CM_END, idx)\n'
-            'ValueError: substring not found\n'
-            '----------------------------------------------------------------------\n'
-            'Ran 1 test in 0.001s\n\n'
-            'FAILED (errors=1)\n'
+    def completed_failure_output(self, events, summary, ran=1):
+        sections = []
+        for header, details in events:
+            sections.append(
+                f"{'=' * 70}\n{header}\n{'-' * 70}\n{details}\n{'-' * 70}\n"
+            )
+        plural = "" if ran == 1 else "s"
+        sections.append(f"Ran {ran} test{plural} in 0.001s\n\nFAILED ({summary})\n")
+        return "".join(sections)
+
+    def confirmed_mutation_signature_cases(self):
+        unrelated_error = (
+            "ERROR: test_unrelated (test_unrelated.Contract.test_unrelated)",
+            "Traceback (most recent call last):\nRuntimeError: unrelated",
         )
-        with mock.patch.object(cm, "run_tests", return_value=(1, output)) as run:
-            result = cm.evaluate_mutation(self.root, self.mutation("extractor-crash"))
-        run.assert_called_once()
-        self.assertEqual(result["status"], "harness_failure")
+        return (
+            (
+                "vk_dc_query_none_canonical_vetoed",
+                (
+                    "test_red_pr156_veto_names.py",
+                    "test_veto_key_precedence_contract.py",
+                    "test_scm_counterfactual_second_review_contract.py",
+                    "test_decision_cycle_review_contract.py",
+                ),
+                "ERROR: test_proposal_that_does_not_canonicalize_is_not_vetoed_by_it "
+                "(test_veto_key_precedence_contract.DecisionCycleVetoTests."
+                "test_proposal_that_does_not_canonicalize_is_not_vetoed_by_it)",
+                'Traceback (most recent call last):\n'
+                '  File "/tmp/tree/core/cognitivo/decision_cycle.py", line 217, in _decide\n'
+                '    blocked[key] = rejects[canonical]\nKeyError: None',
+                (),
+                "errors=1",
+                1,
+            ),
+            (
+                "vk_lookup_non_str_hashed",
+                (
+                    "test_red_pr156_veto_names.py",
+                    "test_veto_key_precedence_contract.py",
+                    "test_scm_counterfactual_second_review_contract.py",
+                    "test_decision_cycle_review_contract.py",
+                    "test_red_pr157_pearl.py",
+                ),
+                "ERROR: test_veto_lookup_nao_chama_hash_de_nao_str "
+                "(test_red_pr157_pearl.S3EntradaNaoStrNaoChamaMetodoDoChamador."
+                "test_veto_lookup_nao_chama_hash_de_nao_str)",
+                'Traceback (most recent call last):\n'
+                '  File "/tmp/tree/core/cognitivo/action_effects.py", line 98, in veto_lookup\n'
+                '    if action in vetoes:\n'
+                '  File "/tmp/tree/test_red_pr157_pearl.py", line 127, in __hash__\n'
+                '    raise RuntimeError("__hash__ chamado em candidato não-str")\n'
+                'RuntimeError: __hash__ chamado em candidato não-str',
+                (),
+                "errors=1",
+                1,
+            ),
+            (
+                "vk_non_str_accepted",
+                (
+                    "test_red_pr156_veto_names.py",
+                    "test_veto_key_precedence_contract.py",
+                    "test_scm_counterfactual_second_review_contract.py",
+                    "test_decision_cycle_review_contract.py",
+                ),
+                "ERROR: test_veto_key_contrato "
+                "(test_red_pr156_veto_names.C3C6Chave.test_veto_key_contrato)",
+                'Traceback (most recent call last):\n'
+                '  File "/tmp/tree/core/cognitivo/action_effects.py", line 67, in veto_key\n'
+                '    text = unicodedata.normalize("NFKC", str.__str__(name))\n'
+                "TypeError: descriptor '__str__' requires a 'str' object but received a 'NoneType'",
+                (),
+                "errors=1",
+                1,
+            ),
+            (
+                "episodic_search_rejects_non_string_query",
+                ("test_episodic_like_literal_contract.py",),
+                "FAIL: test_el1_invalid_query_with_zero_limit_raises_before_sql "
+                "(test_episodic_like_literal_contract.EpisodicZeroLimitValidationContractTests."
+                "test_el1_invalid_query_with_zero_limit_raises_before_sql) (query=1.5)",
+                'Traceback (most recent call last):\n'
+                '    with self.assertRaisesRegex(TypeError, "query must be a string"):\n'
+                "AssertionError: TypeError not raised",
+                (unrelated_error,),
+                "failures=1, errors=1",
+                2,
+            ),
+            (
+                "episodic_search_rejects_boolean_and_non_integer_limit",
+                (
+                    "test_episodic_memory_search_limits_contract.py",
+                    "test_episodic_memory_extraction_contract.py",
+                ),
+                "FAIL: test_invalid_limits_are_rejected_and_zero_returns_empty "
+                "(test_episodic_memory_extraction_contract.EpisodicMemoryExtractionContractTests."
+                "test_invalid_limits_are_rejected_and_zero_returns_empty) (limit=True)",
+                "Traceback (most recent call last):\n"
+                "    with self.subTest(limit=bad), self.assertRaises(TypeError):\n"
+                "AssertionError: TypeError not raised",
+                (unrelated_error,),
+                "failures=1, errors=1",
+                2,
+            ),
+            (
+                "predictive_level_type_unchecked",
+                ("test_predictive_level_weight_contract.py",),
+                "FAIL: test_non_integer_levels_are_not_stored "
+                "(test_predictive_level_weight_contract.PredictiveLevelContractTests."
+                "test_non_integer_levels_are_not_stored) (level=1)",
+                'Traceback (most recent call last):\n'
+                '    with self.assertRaisesRegex(TypeError, "prediction level must be an int"):\n'
+                "AssertionError: TypeError not raised",
+                (unrelated_error,),
+                "failures=1, errors=1",
+                2,
+            ),
+            (
+                "sr_claim_items_dropped",
+                ("test_scm_review_addendum_contract.py",),
+                "FAIL: test_forged_claim_stays_out_of_verified_state_and_is_structured "
+                "(test_scm_review_addendum_contract.SC13VerifiedStateIsSeparate."
+                "test_forged_claim_stays_out_of_verified_state_and_is_structured) (k=18)",
+                'Traceback (most recent call last):\n'
+                '    self.assertEqual(result.claim_items, [{"action": action, "key": "system_status"...\n'
+                "AssertionError: Lists differ: [] != [{'action': 'FIXVLZHFTMN', 'key': 'system_status', "
+                "'value': 'stable', 'source': 'free_text', 'confidence': None}]",
+                (unrelated_error,),
+                "failures=1, errors=1",
+                2,
+            ),
+            (
+                "cf_plausibility_empty_uses_length",
+                ("test_counterfactual_plausibility_contract.py",),
+                "FAIL: test_empty_intervention_is_floor_even_with_support "
+                "(test_counterfactual_plausibility_contract.CounterfactualPlausibilityContractTests."
+                "test_empty_intervention_is_floor_even_with_support) (intervention='', graph=True)",
+                "Traceback (most recent call last):\n"
+                "    _close(self, score, 0.1)\n"
+                "AssertionError: False is not true : 0.6499999999999999",
+                (unrelated_error,),
+                "failures=1, errors=1",
+                2,
+            ),
+        )
+
+    def mcts_goal_type_error_output(
+        self,
+        *,
+        header=(
+            "ERROR: test_non_string_goal_rejected "
+            "(test_mcts_planner_input_contract.MCTSPlannerPlanContractTests.test_non_string_goal_rejected)"
+        ),
+        frame='  File "/tmp/project/core/cognitivo/mcts_planner.py", line 375, in _get_initial_state',
+        exception="AttributeError: 'int' object has no attribute 'lower'",
+        ran_line="Ran 1 test in 0.001s",
+        summary="FAILED (errors=1)",
+        additional_events=(),
+    ):
+        events = "".join(f"{event}\n" for event in additional_events)
+        return (
+            f"{header}\n"
+            "Traceback (most recent call last):\n"
+            '  File "/tmp/project/test_mcts_planner_input_contract.py", line 66, '
+            "in test_non_string_goal_rejected\n"
+            '    self._rejects(TypeError, "goal", goal=42)\n'
+            f"{frame}\n"
+            "    goal_lower = goal.lower()\n"
+            f"{exception}\n"
+            "----------------------------------------------------------------------\n"
+            f"{events}"
+            f"{ran_line}\n\n"
+            f"{summary}\n"
+        )
+
+    def test_known_extractor_crashes_remain_harness_failures(self):
+        cases = (
+            (
+                "cm_stats_dimensions_dropped",
+                ("test_contextual_memory_contract.py",),
+                "test_contextual_memory_contract.ContextualMemoryHarnessNegativeContractTests",
+                "test_wrong_golden_fails_cm6_and_exits_1",
+                "contextual_memory_source_text",
+                "_CM_END",
+                7,
+                26,
+            ),
+            (
+                "sn_stats_avg_floor_two",
+                ("test_semantic_networks_contract.py",),
+                "test_semantic_networks_contract.SemanticNetworksHarnessNegativeContractTests",
+                "test_wrong_golden_fails_sn6_and_exits_1",
+                "semantic_networks_source_text",
+                "_SN_END",
+                4,
+                18,
+            ),
+            (
+                "sn_stats_avg_only_active",
+                ("test_semantic_networks_contract.py",),
+                "test_semantic_networks_contract.SemanticNetworksHarnessNegativeContractTests",
+                "test_wrong_golden_fails_sn6_and_exits_1",
+                "semantic_networks_source_text",
+                "_SN_END",
+                4,
+                18,
+            ),
+            (
+                "tr_stats_relations_zero",
+                ("test_temporal_reasoning_contract.py",),
+                "test_temporal_reasoning_contract.TemporalReasoningHarnessNegativeContractTests",
+                "test_wrong_golden_fails_tr6_and_exits_1",
+                "temporal_reasoning_source_text",
+                "_TR_END",
+                4,
+                19,
+            ),
+        )
+        outputs = {}
+        for name, tests, test_class, test_name, frame, marker, errors, ran in cases:
+            with self.subTest(name=name):
+                details = (
+                    "Traceback (most recent call last):\n"
+                    f'  File "/tmp/repo/tools/cognitivo_eval.py", line 5101, in {frame}\n'
+                    f"    end = src.index({marker}, idx) + len({marker})\n"
+                    "ValueError: substring not found"
+                )
+                events = [
+                    (f"ERROR: {test_name} ({test_class}.{test_name})", details),
+                    *(
+                        (
+                            f"ERROR: test_other_{index} (test_mod.Other.test_other_{index})",
+                            details,
+                        )
+                        for index in range(1, errors)
+                    ),
+                ]
+                output = self.completed_failure_output(events, f"errors={errors}", ran=ran)
+                outputs[name] = output
+                with mock.patch.object(cm, "run_tests", return_value=(1, output)) as run:
+                    result = cm.evaluate_mutation(self.root, self.mutation(name, tests=tests))
+                run.assert_called_once()
+                self.assertEqual(result["status"], "harness_failure")
+
+        name, tests, *_ = cases[0]
+        output = outputs[name]
+        controls = (
+            ("extractor-crash", tests, output),
+            (name, ("test_mod.py",), output),
+            (name, tests, output.replace("tools/cognitivo_eval.py", "tools/other.py")),
+            (name, tests, output.replace("src.index(_CM_END, idx)", "src.index(_OTHER_END, idx)")),
+            (name, tests, output.replace("ValueError: substring not found", "ValueError: unrelated")),
+            (name, tests, output.replace("FAILED (errors=7)", "FAILED (failures=1, errors=7)")),
+        )
+        for control_name, control_tests, control in controls:
+            with self.subTest(name=control_name, tests=control_tests, control=control):
+                self.assertEqual(
+                    cm._classify_test_result(1, control, control_name, control_tests),
+                    "inconclusive",
+                )
+
+    def test_harness_failure_rejects_an_independent_error_block(self):
+        name = "cm_stats_dimensions_dropped"
+        tests = ("test_contextual_memory_contract.py",)
+        registered_header = (
+            "ERROR: test_wrong_golden_fails_cm6_and_exits_1 "
+            "(test_contextual_memory_contract.ContextualMemoryHarnessNegativeContractTests."
+            "test_wrong_golden_fails_cm6_and_exits_1)"
+        )
+        extractor_details = (
+            "Traceback (most recent call last):\n"
+            '  File "/tmp/repo/tools/cognitivo_eval.py", line 5101, '
+            "in contextual_memory_source_text\n"
+            "    end = src.index(_CM_END, idx) + len(_CM_END)\n"
+            "ValueError: substring not found"
+        )
+        unrelated_error = (
+            "ERROR: test_independent_failure (test_mod.Independent.test_independent_failure)",
+            "Traceback (most recent call last):\nRuntimeError: independent failure",
+        )
+        output = self.completed_failure_output(
+            ((registered_header, extractor_details), unrelated_error), "errors=2", ran=2
+        )
+
+        self.assertEqual(
+            cm._classify_test_result(1, output, name, tests),
+            "inconclusive",
+        )
 
     def test_completed_assertion_failure_is_a_kill(self):
         result = cm.evaluate_mutation(self.root, self.mutation("assertion-kill"))
@@ -65,6 +337,60 @@ class MutationClassificationContract(unittest.TestCase):
         self.assertIn("Ran 1 test", result["output_tail"])
         self.assertIn("OK", result["output_tail"])
         self.assertEqual(result["status"], "survived")
+
+    def test_ok_summary_accepts_only_known_nonnegative_unique_counts(self):
+        valid_summaries = (
+            "OK",
+            "OK (skipped=0)",
+            "OK (skipped=1)",
+            "OK (expected failures=2)",
+            "OK (skipped=1, expected failures=2)",
+            "OK (expected failures=0, skipped=0)",
+        )
+        for summary in valid_summaries:
+            with self.subTest(summary=summary):
+                output = f"Ran 2 tests in 0.001s\n\n{summary}\n"
+                self.assertEqual(cm._classify_test_result(0, output), "survived")
+
+        invalid_summaries = (
+            "OK (failures=1)",
+            "OK (errors=0)",
+            "OK (unexpected successes=1)",
+            "OK (mystery=1)",
+            "OK (skipped=nope)",
+            "OK (skipped=-1)",
+            "OK (skipped=1,)",
+            "OK (skipped=1, skipped=2)",
+            "OK (expected failures=1, expected failures=2)",
+            "OK ()",
+        )
+        for summary in invalid_summaries:
+            with self.subTest(summary=summary):
+                output = f"Ran 2 tests in 0.001s\n\n{summary}\n"
+                self.assertEqual(cm._classify_test_result(0, output), "inconclusive")
+
+    def test_ok_requires_one_positive_ran_summary_before_ok(self):
+        outputs = (
+            "Ran 0 tests in 0.001s\n\nOK\n",
+            "OK\nRan 1 test in 0.001s\n",
+            "Ran 1 test in 0.001s\nRan 1 test in 0.001s\n\nOK\n",
+        )
+        for output in outputs:
+            with self.subTest(output=output):
+                self.assertEqual(cm._classify_test_result(0, output), "inconclusive")
+
+    def test_ok_rejects_an_additional_malformed_ok_line(self):
+        outputs = (
+            "Ran 1 test in 0.001s\n\nOK\nOK (skipped=1\n",
+            "Ran 1 test in 0.001s\n\nOK (skipped=1)\nOK (expected failures=\n",
+        )
+        for output in outputs:
+            with self.subTest(output=output):
+                self.assertEqual(cm._classify_test_result(0, output), "inconclusive")
+
+    def test_ok_counters_are_not_bounded_by_ran_count(self):
+        output = "Ran 1 test in 0.001s\n\nOK (skipped=2, expected failures=3)\n"
+        self.assertEqual(cm._classify_test_result(0, output), "survived")
 
     def test_timeout_is_inconclusive(self):
         with mock.patch.object(cm, "run_tests", return_value=(124, "timeout após 180s")):
@@ -89,6 +415,154 @@ class MutationClassificationContract(unittest.TestCase):
             result = cm.evaluate_mutation(self.root, self.mutation("mixed"))
         self.assertEqual(result["status"], "inconclusive")
 
+    def test_errors_without_harness_signature_are_inconclusive(self):
+        output = "ERROR: test_f (test_mod.Contract.test_f)\nRan 1 test in 0.001s\n\nFAILED (errors=1)\n"
+        self.assertEqual(cm._classify_test_result(1, output), "inconclusive")
+
+    def test_confirmed_mutation_signatures_require_exact_name_tests_and_complete_counts(self):
+        for name, tests, header, details, extra_events, summary, ran in self.confirmed_mutation_signature_cases():
+            with self.subTest(name=name):
+                events = ((header, details),) + extra_events
+                output = self.completed_failure_output(events, summary, ran=ran)
+                with mock.patch.object(cm, "run_tests", return_value=(1, output)) as run:
+                    result = cm.evaluate_mutation(self.root, self.mutation(name, tests=tests))
+                run.assert_called_once()
+                self.assertEqual(run.call_args.args[1], tests)
+                self.assertEqual(result["status"], "killed")
+
+    def test_known_signature_rejects_nearby_mutant_test_and_failure_controls(self):
+        name, tests, header, details, _, _, _ = self.confirmed_mutation_signature_cases()[3]
+        target_only = self.completed_failure_output(((header, details),), "failures=1")
+        controls = (
+            ("nearby_mutation", tests, target_only),
+            (name, ("test_mod.py",), target_only),
+            (
+                name,
+                tests,
+                self.completed_failure_output(
+                    ((header, details.replace("TypeError not raised", "ValueError not raised")),),
+                    "failures=1",
+                ),
+            ),
+            (
+                name,
+                tests,
+                self.completed_failure_output(
+                    ((header.replace("EpisodicZeroLimitValidationContractTests", "NearbyTests"), details),),
+                    "failures=1",
+                ),
+            ),
+            (name, tests, self.completed_failure_output(((header, details),), "failures=2")),
+            (name, tests, target_only.replace("Ran 1 test in", "Ran 0 tests in")),
+        )
+        for control_name, control_tests, output in controls:
+            with self.subTest(name=control_name, tests=control_tests, output=output):
+                self.assertEqual(
+                    cm._classify_test_result(1, output, control_name, control_tests), "inconclusive"
+                )
+
+    def test_harness_error_signature_is_inconclusive_not_a_kill(self):
+        output = (
+            'ERROR: test_f (test_mod.Contract.test_f)\n'
+            'Traceback (most recent call last):\n'
+            '  File "tools/cognitivo_eval.py", line 64, in _extract\n'
+            '    idx = src.index(_CM_END, idx)\n'
+            'ValueError: substring not found\n'
+            '----------------------------------------------------------------------\n'
+            'Ran 1 test in 0.001s\n\n'
+            'FAILED (errors=1)\n'
+        )
+        self.assertEqual(cm._classify_test_result(1, output), "inconclusive")
+
+    def test_confirmed_mcts_goal_type_contract_error_is_a_kill(self):
+        for summary in ("FAILED (errors=1)", "FAILED (errors=1, failures=0)"):
+            with self.subTest(summary=summary):
+                output = self.mcts_goal_type_error_output(summary=summary)
+                with mock.patch.object(cm, "run_tests", return_value=(1, output)) as run:
+                    result = cm.evaluate_mutation(
+                        self.root, self.mutation("mcts_guard_goal_type", tests=cm.MCTS_INPUT)
+                    )
+                run.assert_called_once()
+                self.assertEqual(result["status"], "killed")
+
+    def test_mcts_goal_type_error_requires_exact_mutation_test_frame_and_signature(self):
+        wrong_test = (
+            "ERROR: test_other_goal_rejected "
+            "(test_mcts_planner_input_contract.MCTSPlannerPlanContractTests.test_other_goal_rejected)"
+        )
+        wrong_frame = '  File "/tmp/project/core/cognitivo/other.py", line 375, in _get_initial_state'
+        wrong_function = (
+            '  File "/tmp/project/core/cognitivo/mcts_planner.py", line 375, in _build_initial_state'
+        )
+        controls = (
+            ("other_mutation", self.mcts_goal_type_error_output()),
+            ("mcts_guard_goal_type", self.mcts_goal_type_error_output(header=wrong_test)),
+            ("mcts_guard_goal_type", self.mcts_goal_type_error_output(frame=wrong_frame)),
+            ("mcts_guard_goal_type", self.mcts_goal_type_error_output(frame=wrong_function)),
+            (
+                "mcts_guard_goal_type",
+                self.mcts_goal_type_error_output(exception="TypeError: goal must be str"),
+            ),
+        )
+        for name, output in controls:
+            with self.subTest(name=name, output=output):
+                with mock.patch.object(cm, "run_tests", return_value=(1, output)):
+                    result = cm.evaluate_mutation(
+                        self.root,
+                        self.mutation(name, tests=cm.MCTS_INPUT if name == "mcts_guard_goal_type" else TESTS),
+                    )
+                self.assertEqual(result["status"], "inconclusive")
+
+    def test_mcts_goal_type_error_rejects_multiple_errors_and_mixed_counts(self):
+        second_error = (
+            "ERROR: test_other (test_other.Contract.test_other)\n"
+            "Traceback (most recent call last):\n"
+            "RuntimeError: unrelated\n"
+            "----------------------------------------------------------------------"
+        )
+        multiple_errors = self.mcts_goal_type_error_output(
+            ran_line="Ran 2 tests in 0.001s",
+            summary="FAILED (errors=2)",
+            additional_events=(second_error,),
+        )
+        mixed_counts = self.mcts_goal_type_error_output(summary="FAILED (errors=1, failures=1)")
+        for output in (multiple_errors, mixed_counts):
+            with self.subTest(output=output):
+                with mock.patch.object(cm, "run_tests", return_value=(1, output)):
+                    result = cm.evaluate_mutation(
+                        self.root, self.mutation("mcts_guard_goal_type", tests=cm.MCTS_INPUT)
+                    )
+                self.assertEqual(result["status"], "inconclusive")
+
+    def test_mcts_goal_type_error_rejects_malformed_or_duplicate_summaries(self):
+        malformed = (
+            "FAILED (errors=1, failures=oops)",
+            "FAILED (errors=1, errors=1)",
+            "FAILED (errors=1, retries=1)",
+        )
+        outputs = [self.mcts_goal_type_error_output(summary=summary) for summary in malformed]
+        outputs.append(self.mcts_goal_type_error_output() + "FAILED (errors=1)\n")
+        for output in outputs:
+            with self.subTest(output=output):
+                with mock.patch.object(cm, "run_tests", return_value=(1, output)):
+                    result = cm.evaluate_mutation(
+                        self.root, self.mutation("mcts_guard_goal_type", tests=cm.MCTS_INPUT)
+                    )
+                self.assertEqual(result["status"], "inconclusive")
+
+    def test_unexpected_exit_code_with_failed_summary_is_inconclusive(self):
+        output = "Ran 1 test in 0.001s\n\nFAILED (failures=1)\n"
+        self.assertEqual(cm._classify_test_result(2, output), "inconclusive")
+
+    def test_unexpected_exit_code_with_harness_signature_is_inconclusive(self):
+        output = (
+            'File "tools/cognitivo_eval.py", line 64, in _extract\n'
+            '    idx = src.index(_CM_END, idx)\n'
+            'ValueError: substring not found\n'
+            'Ran 1 test in 0.001s\n\nFAILED (errors=1)\n'
+        )
+        self.assertEqual(cm._classify_test_result(2, output), "inconclusive")
+
     def test_completed_assertion_failure_with_skipped_test_is_a_kill(self):
         output = "Ran 2 tests in 0.001s\n\nFAILED (failures=1, skipped=1)\n"
         with mock.patch.object(cm, "run_tests", return_value=(1, output)):
@@ -97,6 +571,72 @@ class MutationClassificationContract(unittest.TestCase):
         self.assertIn("FAILED (failures=1, skipped=1)", result["output_tail"])
         self.assertEqual(result["status"], "killed")
 
+    def test_completed_assertion_failure_with_expected_failures_is_a_kill(self):
+        output = "Ran 3 tests in 0.001s\n\nFAILED (failures=1, expected failures=2)\n"
+        with mock.patch.object(cm, "run_tests", return_value=(1, output)):
+            result = cm.evaluate_mutation(self.root, self.mutation("assertion-and-expected-failures"))
+        self.assertEqual(result["exit_code"], 1)
+        self.assertEqual(result["status"], "killed")
+
+    def test_expected_failures_without_assertion_failure_are_not_a_kill(self):
+        output = "Ran 2 tests in 0.001s\n\nFAILED (expected failures=2)\n"
+        self.assertEqual(cm._classify_test_result(1, output), "inconclusive")
+
+    def test_missing_or_duplicate_failure_summary_is_inconclusive(self):
+        outputs = (
+            "Ran 1 test in 0.001s\n",
+            "Ran 1 test in 0.001s\n\nFAILED (failures=1)\nFAILED (failures=1)\n",
+            "Ran 1 test in 0.001s\nRan 1 test in 0.001s\n\nFAILED (failures=1)\n",
+        )
+        for output in outputs:
+            with self.subTest(output=output):
+                self.assertEqual(cm._classify_test_result(1, output), "inconclusive")
+
+    def test_failed_summary_requires_one_positive_ran_before_failed(self):
+        outputs = (
+            "Ran 0 tests in 0.001s\n\nFAILED (failures=1)\n",
+            "FAILED (failures=1)\nRan 1 test in 0.001s\n",
+        )
+        for output in outputs:
+            with self.subTest(output=output):
+                self.assertEqual(cm._classify_test_result(1, output), "inconclusive")
+
+    def test_failed_summary_rejects_an_additional_malformed_ran_line(self):
+        output = "Ran 1 test in 0.001s\nRan 1 test in invalids\n\nFAILED (failures=1)\n"
+        self.assertEqual(cm._classify_test_result(1, output), "inconclusive")
+
+    def test_failed_summary_rejects_additional_malformed_failed_lines(self):
+        outputs = (
+            "Ran 1 test in 0.001s\n\nFAILED (failures=1)\nFAILED (failures=oops)\n",
+            "Ran 1 test in 0.001s\n\nFAILED (failures=1)\nFAILED summary unavailable\n",
+            "Ran 1 test in 0.001s\n\nFAILED (failures=1)\nFAILED (errors=\n",
+        )
+        for output in outputs:
+            with self.subTest(output=output):
+                self.assertEqual(cm._classify_test_result(1, output), "inconclusive")
+
+    def test_failure_count_is_not_bounded_by_ran_count(self):
+        output = "Ran 1 test in 0.001s\n\nFAILED (failures=3)\n"
+        self.assertEqual(cm._classify_test_result(1, output), "killed")
+
+    def test_unparseably_long_failure_count_is_inconclusive(self):
+        output = f"Ran 1 test in 0.001s\n\nFAILED (failures={'9' * 5000})\n"
+        self.assertEqual(cm._classify_test_result(1, output), "inconclusive")
+
+    def test_failure_count_parser_error_is_inconclusive(self):
+        output = "Ran 1 test in 0.001s\n\nFAILED (failures=1)\n"
+        class ControlledIntMeta(type):
+            def __instancecheck__(cls, instance):
+                return isinstance(instance, int)
+
+        class ControlledInt(metaclass=ControlledIntMeta):
+            def __new__(cls, value):
+                raise ValueError("controlled parse failure")
+
+        with mock.patch.object(cm, "int", ControlledInt, create=True):
+            result = cm._classify_test_result(1, output)
+        self.assertEqual(result, "inconclusive")
+
     def test_exit_124_with_partial_failed_summary_is_inconclusive(self):
         partial_output = "Ran 1 test in 0.001s\n\nFAILED (failures=1)\n"
         with mock.patch.object(cm, "run_tests", return_value=(124, partial_output)):
@@ -104,7 +644,14 @@ class MutationClassificationContract(unittest.TestCase):
         self.assertEqual((result["status"], result["exit_code"]), ("inconclusive", 124))
 
     def test_failure_summary_rejects_duplicate_malformed_and_unknown_counts(self):
-        for fields in ("failures=1, failures=2", "failures=1, skipped=nope", "failures=1, retries=1"):
+        for fields in (
+            "failures=1, failures=2",
+            "failures=1, skipped=nope",
+            "failures=1, retries=1",
+            "failures=1, unexpected successes=1",
+            "failures=1, expected failures=1, expected failures=2",
+            "failures=1, expected failures=oops",
+        ):
             with self.subTest(fields=fields):
                 output = f"Ran 3 tests in 0.001s\n\nFAILED ({fields})\n"
                 self.assertEqual(cm._classify_test_result(1, output), "inconclusive")
