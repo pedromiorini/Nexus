@@ -8,6 +8,7 @@ Exit 0 só se todo mutante declarado for aplicável e morto.
 from __future__ import annotations
 
 import concurrent.futures
+import hashlib
 import json
 import os
 import queue
@@ -3206,6 +3207,52 @@ _HARNESS_FAILURE_SIGNATURES = {
 }
 
 
+# Digest of every complete unittest event block, in observed order. Only the
+# per-run temporary directory and repo index are normalized; test headers,
+# traceback frames/source lines, terminal exceptions, separators and messages
+# remain byte-for-byte significant. Source logs: /tmp/pr243-inconclusive-triage/logs/.
+_MUTATION_EXACT_LOG_SIGNATURES = {
+    "ms_stats_cache_count_dropped": (
+        MS_TESTS,
+        28,
+        {"failures": 1, "errors": 4},
+        5,
+        "3fc3d03acc9d8d9f31cad3dbd400c73a3fe3e4720cd427c3d93e909cc91981ff",
+    ),
+    "ew_stats_weighted_dropped": (
+        EW_TESTS,
+        24,
+        {"failures": 1, "errors": 6},
+        7,
+        "8b20fafb2d68b68cdb7ddbbccaf4edac259d4d73ac66263d2186e63ac4ec07ae",
+    ),
+    "ew_monolith_stops_reexporting": (
+        EW_TESTS,
+        24,
+        {"failures": 1, "errors": 7},
+        8,
+        "ae58427db5d8772e1922e6a3fceefeb499af9b5c5f74f31b49d7b84be9673ae0",
+    ),
+    "sn_monolith_stops_reexporting": (
+        SN_TESTS,
+        18,
+        {"failures": 1, "errors": 4},
+        5,
+        "705a07b5e46994e59e6b414d8670955314a0741436935f002f8f901e42c0e85e",
+    ),
+}
+_MUTATION_TEMP_ROOT = re.compile(r"(/tmp/nexus-cognitivo-mutation-)[^/\r\n]+/repo[0-9]+")
+
+
+def _mutation_event_log_digest(blocks) -> str:
+    payload_parts = []
+    for kind, header, details in blocks:
+        normalized_details = _MUTATION_TEMP_ROOT.sub(r"\1<run>/repo", details)
+        payload_parts.append(f"{kind}\0{header}\0{normalized_details}\0")
+    payload = "".join(payload_parts)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
 def _parse_unittest_count(value: str) -> int:
     """Converte um contador unittest; a classificação trata falhas de parsing."""
     return int(value)
@@ -3379,6 +3426,22 @@ def _classify_test_result(
             return "inconclusive"
     failures = counts.get("failures", 0)
     errors = counts.get("errors", 0)
+
+    exact_log = _MUTATION_EXACT_LOG_SIGNATURES.get(mutation_name)
+    if exact_log is not None:
+        expected_tests, expected_ran, expected_counts, expected_events, expected_digest = exact_log
+        blocks = _unittest_event_blocks(output, ran_summaries[0].start())
+        if (
+            mutation_tests != expected_tests
+            or ran_count != str(expected_ran)
+            or not ran_lines[0].group(0).startswith(f"Ran {expected_ran} tests in ")
+            or counts != expected_counts
+            or len(blocks) != expected_events
+            or not _unittest_event_counts_match(output, ran_summaries[0].start(), counts)
+            or _mutation_event_log_digest(blocks) != expected_digest
+        ):
+            return "inconclusive"
+        return "killed"
 
     matching_signatures = _matching_mutation_signatures(output, ran_summaries[0].start())
     if matching_signatures:

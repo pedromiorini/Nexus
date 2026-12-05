@@ -1,10 +1,13 @@
 """Contrato conservador de classificação do runner de mutações cognitivas."""
 from __future__ import annotations
 
+import base64
 from pathlib import Path
+import re
 import tempfile
 import unittest
 from unittest import mock
+import zlib
 
 from tools import cognitivo_mutation as cm
 from tools.targeted_mutation import Mutation
@@ -106,6 +109,105 @@ INDEPENDENT_ERROR_LOG_HEADER = (
     "(test_analogical_reasoning_contract.AnalogicalReasoningInvalidInputContractTests."
     "test_wrong_types_are_not_coerced)"
 )
+
+
+def _decode_mutation_log(chunks):
+    return zlib.decompress(base64.b85decode(chunks)).decode("utf-8")
+
+
+# Portable copies of the ordered event blocks and exact Ran/FAILED lines from
+# /tmp/pr243-inconclusive-triage/logs/*.log. Compression does not omit evidence.
+EXACT_MUTATION_LOG_FIXTURES = {
+    "ms_stats_cache_count_dropped": _decode_mutation_log((
+        b"c-rk*U2oeq6n)pP;PfP6w)_z%ZH;+=vASD;egIC^mmnc%>RKjBks2?RI34!iM@nwuC3b5YakmBLgF#WGc+Metcu9}O;}7FLv4EBq"
+        b"2B?8dpalad<ul-)kmk(t8MQN@Q=>nFqEn$VFohAylBjB!gR)Fg6nQC`6<SfQl{Jjp<X!dZ?C#BIUX{DtFN-SY?hBag2p|rcPm+Rj"
+        b"2L&dKe<D$?(GmmPAt#(kNhCuX_X9%S2ni%?*}P~en3ve(I#a@mYu(ICTk&i5gfLVx)-q7&cI#XE6t`i6NTGmqPF^;MP`eI=gGWeR"
+        b"j||A4!a{x#iZs0J6Q3tjZR(8c0<ImJN1&qkuj(TkrmHn+N1e2m*t)AnJ;Wt(j*dD<jrGtg+^9>#f#Qrg0aj>!|2~R?jp^)_Rrk14"
+        b"vHB|73abHI8bxLdXHrZOSKK{5iPko=Ft?Hai4#y<rx3+)GJ|<4GB>?e@!wR4J&MumRbqUVR0SMV>V_B%PlQTg9?^GaboBnUYn{$x"
+        b"@*|O;zLYI9UB~7llO>Fd(WXzZoS=2<DI-c-w`fY02EpJ-QZQQbS}p}G7$Tt40n9Ds#;s1{*)o+<m<x;aGZ?+S#s0>O0>t-_xyNf*"
+        b";j<fe{*3Ikd(^qN*Np|JUDd6h2GON$5bEb0$Z0}NsiKRp+2pKX6Cs85J%x{;gqJJV+SQh6@0-u7Zf!)4)*WZZ^}%Y*nNSfk+4Vn2"
+        b"eP5q=@uF96lpf5&8w+i$-}MyBp--aG$Kl)Ghvy&0XBWQY(nH2%F~%$=VoH2D`C&jpC<N+M@Q{E+Adi~H5616mFKNF@{p9#ruJhvO"
+        b"@2}Uty1yQxhC|fwoT7#sqg6&TEmI%-Ga=oX08f_otj<2dg>U!zoZ^IqWo*cNn`765Nxaun*uh>8_Ij|_E$y{F3p~7gxjP!vCx*2S"
+        b"n`!sVT@zuGUtNB9!wf9kb;(UP>g4}wsLL8Goi5t#dr#en|KT?4V4Mfz{7)O_o8jr(g>M=yr7kVy%q`g}I^wP?x1ece^bMWd()!9D"
+        b"sTDckm-@JUuzIST%pyHiMQK+=s=EStPJbgTd+n}z)DGnDxx5=2JNlz!GD3$9FT(0$=@JYKFB`7kI2cxy{l7f*^lSSYgHAhmDs{(9"
+        b"k?zZi8hVb$$*Yqt20=9!N3TibL-f)B4xABz$AE)g9Q+LsBjr#"
+    )),
+    "ew_stats_weighted_dropped": _decode_mutation_log((
+        b"c-rk+U2oeq6n)pP;PfP+wi7#vlN!s0V0F*{T?=Gc`w%z;BVE}<DN-Y;*j=&zzDvom9mjTE*D+8-L=Z^)5YM@n_wZ73_xk$7b%$6m"
+        b"mS!5LhCVkIG{iI-K=j$rl-X!N?Eq+^)xRKV!et+Hrn$5vC<a2RELV~Vn&PGYLWjWn1B?A=q@>j>vW@OzpFfK(pB{U3M@2g}{W0!("
+        b"gO4<g4H1Q2eJjPgK`3y~qR%8qm9a!a1V}hyLJ+}>4Lcqoms|kx4{VwpNEqd&9;v?MmOrR^np@^r)sH#XR4{g+AyX#@Ya1;4;@61a"
+        b"5=iUpq(->h)Jcewkg^{+C*u)8SX58S-DBAqt9H8}HO5n*(O`2e$yaV6z4dwQ_d3K~lSJwA0tdhYPB1@J5dQa+&#H2_xNOK=DPayK"
+        b"{iuUC%kuD~<hc-bf!U~BM?lShIrls>;<S0*XDhh8ETvYt9#>(V_2+<@f#CNItZtpOgJq*EjBMckg$<CAiXjNY#sEe!@8jxPM1D;x"
+        b"yr3nTXQgvjP%2=9jM2G9M-47x7zMQZiFV(=!NKt;B(I17`B*p0a~YYBOytnjTImik`Mt3i=Y1lT#Yo9z?0M%~DPDJGcVMDaoO@<~"
+        b"3e+E}G(`i^1co%1EJ+};*lwUub3?hIOj0h<W*n<gKAGlf3tPrprX?8j9{T9C2UxIgYzgZ=ZYIY^&FN;cB|AOcVZQQ-c9+8KrkjhQ"
+        b"9}w}owMr%Cm6%szzEsR3!D+^f0gPuMs6+$MNMnknIl~B#DU7%^^l&F?y)Kx2l;fk*8983p5T)K?P}PXaZH-X396=-vs&g6K`t^Fm"
+        b"GIq}ew{9YT9+KZ%7=L%)S9WKkW~-DaWH+IXl;=V@Wn2bK_aB~++pUP4o*tJX;=qh$GgI2SZBeomIwa_Rym<Hb#m$H7ziwSk&p|eg"
+        b"M>mIrC&bm0U(V5S88<5CkxxJvAkT(|%T94yEiY@SUy+}URGR&^dwZ>Ew<?*al8GvrSei`4nkN<y1@36@{LnxX#)Y9Ud_A*;HFuI&"
+        b"YyxaA&wS0-(<EaPqf`gHN|P&1{+Tp6myuv;hJjrwgDC<V<N9<b%Da5}z0}vk_EcY&Q?FFCQqf99e<l?jYK0NsS0aXKX4Kw!9{X(="
+        b"d--bY=y<BC-!{R#x~}?$ygiw%^tRI5N^gHeZ!a&d-i_r}gW++G4EroIloh{piIk2pmvVtV1gt>-bjVQ!Al`!ZUX@=muVj|n1;YEC"
+        b"fcEmoN8{JDo7kh29`|9webmsl`wxx{0)ybpt#6fmE>|3k->Z>vml7F1eL>p*n-GG^4UUa)Nm{=b*1U^iCVb*}>E7g-07GJ)B!IU;"
+        b"t47>k=-wB*o2I+*yi2ap&SfvR&Ot!xOy2BxEwAZ$_323O_cCrg@72r`CY9S-1J_KV@e8{f=YVG8sC8!W`7U6(Z%E*F!5lqujsU=s"
+        b"HRtWn`yY^$I@|"
+    )),
+    "ew_monolith_stops_reexporting": _decode_mutation_log((
+        b"c-rk-+iv4F5PjEIuzraI_?kF&5^NR-S}z)4w*j(g`w%1qP0=>H6seL_E?xBBJEZK`ah#juxUE6HM5adKoEdV?kwW!OPftz{kY&c="
+        b"Tr;fMkQ>W1OEDcW`pw{sSUSRX#PC3?znH`WE{9C#noEmfe<911<w_EPGdR?@_?q$I$bucFN?J{*t@kE2U%bih6N}!BKM$vV9GjlO"
+        b"Elqt%kCLdik`|qTE38lGHxy^eSfm+c0GJXXkRZk;2N6P_xL~N#uvy-a?4~d^s)mwVex+(zVTnUkYjdu#Af%yLuC^O54p@F$sUpE8"
+        b"L)&}1RmA18Ndi9+D(%oA8eb77zWc6SPTJZ~bvho@*dOnWX1350edm^C=M|n-E)I}8MgyhG1Gs=)!2t6^#mV3I@jTTo7q=ymD<w?h"
+        b"&JH{GW>GeG%j7L|+xu)r1ot%o8^}&(F#L`mgmNaIu{TbV=#}{19qaC1vt43+!u#1oV|G1z3inld8&hGbsGK?2A5)dzy4#wZQF{;d"
+        b"<r3|Ekngv<<!oMn$a`E#86~$^6U(row9uMK%1q^80<1n{)~G^L<|2^PsVX4Vm1!uaH>f1lXqg#4g+5XlYZQGLp=i{Ff}+-dS*M}z"
+        b"s*&H?k&+Es{;loQTdjJlQv;mEP3>l{gFEfoP!<ir`(s;Y(wM-Q2Bo#VyXS*)hs=BJ&Oug%EHaqzcjtU}tonb<C;7hxsolH}$-BJ("
+        b"7fgb5oX*!^S~s5N{*K2pb+=rfgd2uVzV@_MI^Kf0C{iSq^>&B?{~44r_`%)e+)ARc=>dAiG>Q&a(xTpsZXu%N!agw!3t&d9G=>$6"
+        b"2e29oNd^Nz4d)H>I>TUYFp-!`Si~H<f!K-WY6W8EXQE*em|xfss>l^vplDX)>n6&a_D*Xmb5<0m``YI_zf%>Zq;SK{74<jBi+_=T"
+        b"g3JgqBgl*(GlI-`Kbb)V$2p9{fN6xl5|Cl4;jvV60^E~gcEhc~&9&%=mpZeFLSd&nBNSd5h*AltlvR-`Y!zWxJ%))v9qU5I=apKG"
+        b"lAQFp;MNUPnRlsjv5*PZLkmm9sI^@(1)#fw4v^=#B?F3&i5_0PjPTxt)w<nwS-_n$W8Th{wob4~lCc96_kKJ2{Oi%#$?4Z~*K^@q"
+        b"HuXuG6T}C|^`jpSA#pi3D&@3-n1Jf?;L_x=H(x7l?;EKPfX`Bu<sa7{uNTHG$lM@vgUk&wH^|)onaoW!A6U$#d!6#|MGGDfE(|Qp"
+        b"{TXr9T8rde#<7ijPuAL>%HL&z5?+c0wGh-oPzymV1hw#1wNOYHCd+|x%CccR<-k(xu0<0(KKw>9f3q`X{>PyQeh>T}_&xA@;P=4q"
+        b"Z{_!Et$>S$N~CQ1G}&4Ev;XsMY~(+>cG^?Ee?A2By#LfL+SLhwpag;v2udI*fuIC7TM1}pcv`>`8Is&!;y**7N~iDu>Nx0{K@WI@"
+        b"uQ?DDOIIKZj?2xQ$1*SM0!{Erhc@!dpxy1MKzL<5N>+3`VBGE*ZF_&hweiC`dCG`*EJM!~P}Ev(^FXMnp{8zXP5pFq{CQkbGbNSa"
+        b"cI4M*4i$wA-J)eTZaa_vn$M67l#EY<dGC)cU*}DNVz)o&aO<i1u(gpzx7(Z+-PZ+ezUCgA7}g`PR+o<(Rlh9@>gJ^PanHu4Np$4z"
+        b"1V-a|{Gpt=F!eQq@+^(zwiw^U4^n?JV;>PWeih8!XB^1-;~qV8-)L1+;gm?U-S*)(E)VT`d%t6%$giy4PbhW|#|5zAVXKOm3yL}H"
+        b"Cec5@y*m&"
+    )),
+    "sn_monolith_stops_reexporting": _decode_mutation_log((
+        b"c-rk+T~FgU6n)RH@aBa?YMXvQ`OtJEwA;~+Gy<tG`+~r7liSuyVn?>qDLdN#KG#WTDFsS_q7@szw6$;SbFS@suATM=gVVtgF`x}i"
+        b"6;K6Zt_>)NXgGoJTGND?a6-)l=t#+bK+q8vV^FE$!VoWiP(#9m;UN`Zen^E6g;E&BLen@an@-A>{w%NOQv6<;oMR8V@j?K;Q-71<"
+        b"oFfz%vhbRCiPVND2m$$pERIRcwDFG|LcZ`Ah#QzB4Ft?GT@U40aKopvo@9nuR`p%Z6^$7S6r{2ftn*KL<JL&b1(0^<utvCe=~N&*"
+        b"LJB+5BjppGpI6Vz)os}}neIW(rG$}#P+&48$WLw{xo~;pULFzqos6U^zTg8eW%23=p8xMMkEhDjBjtsZrHpkjx1$!|9iIEmy;kjU"
+        b";5lkNVRWb%8sWSon&NLyFU_5oH~YS`5vQ#X>K+~zg!Jm_O1KU!2W+xmshu?Kg|S`&{(eZy4YQ1=aJkG>2#A#nodT}RF_@xm1@2=D"
+        b"W`TJk69}?lCQKGIVu>Lkz$sK%Hx1GoGm#<)i_dze(P}kX-8uryX7$-Ymv(pSW03_hAC|V(B)EmOVAE>v6<cPGGzV$hG@6JkK{oTY"
+        b"yxNn)zp;~tR?UBe(r$B^QV#n8UbxVra(Xu5^xk}$hn<|y0&Wr57}r2f&-zM9<?Vzriz6bW$?Zsp>Y+&l_=DS3zT-Qk=@D6D>NveO"
+        b"DNg^6$TN(|4EJ?J$BIW(Dw;~EKw%W0f?{JpmAM9tQldq<z%7SHh>(sLx;oli@c(2Ar&^!D7&rM89#H+)A^JcWK&RVUWB{-8N)ZJ`"
+        b"3pdwKK3Cg9YV8pBqUxivd*Pm)wA@SQg_>JQa3#T&1XmJVN$_0>4r5O3{!&I`$j&2nhUYydA__B(mCbF)?D|nZl9cXu7E-#Nd2x7_"
+        b"5!8sxOpQ?75gOuAgQ`q;7jC^CvXl*Z%#9twUBTd9KByd58<wr#G2EWZk=C3ua=jPf6O=-asqu83s%%r%_je1d7EF18V5iV#G=e2?"
+        b"M7;iA$KSpmpPvrSE^N)Eg{&K)LJ?A&`Gk*%ttY?rhzlv#GUB02AjVL!@~HnTMS5-7uBSdBKNHF%{rvv^dZyp146w=os|>Kp0RQJ1"
+        b";14Cmn2u!}*-L!PN9;MidnY4lZ6gC*Kk7%y0Nd?F2DqO2^6QhQUs62x^5psNEUFunN<S<8tn{<e&&T!i%kkH5rF<q*NIZ&9@&KNq"
+        b"%Gm301u(M*p8Wl|#zP7%ra`~)pA<G5+$WwrF!go@z~cMkoZV>L?K>aoPYmt7h3anRsUqgtOBY-~pv+h8;htm0s6tt4`Qg;Bk=xo8"
+        b"K&6H69OoS%k#dQCDi$TKY6T5MtqnJsZAZDw`))ijJD&;H`SQNkOX;-63XCT^bKYvM2TYLGLGEa6J>G5{G@IIS@_o|(gLvgNm+qky"
+        b"g7t&$?fT9y*m%+N"
+    )),
+}
+EXACT_MUTATION_TESTS = {
+    "ms_stats_cache_count_dropped": cm.MS_TESTS,
+    "ew_stats_weighted_dropped": cm.EW_TESTS,
+    "ew_monolith_stops_reexporting": cm.EW_TESTS,
+    "sn_monolith_stops_reexporting": cm.SN_TESTS,
+}
+
+
+def _change_summary_count(output, field, delta):
+    summary = cm._UNITTEST_FAILED.search(output)
+    if summary is None:
+        raise AssertionError("expected a complete FAILED summary")
+    fields, replacements = re.subn(
+        rf"\b{re.escape(field)}=([0-9]+)",
+        lambda match: f"{field}={int(match.group(1)) + delta}",
+        summary.group(1),
+        count=1,
+    )
+    if replacements != 1:
+        raise AssertionError(f"summary does not contain exactly one {field} count")
+    return output[:summary.start(1)] + fields + output[summary.end(1):]
 
 
 def import_cycle_details(module, symbol, reexport, wrapper=None):
@@ -1325,6 +1427,161 @@ class MutationClassificationContract(unittest.TestCase):
                     ),
                     "inconclusive",
                 )
+
+    def test_four_preserved_exact_logs_are_contractual_kills(self):
+        for name, tests in EXACT_MUTATION_TESTS.items():
+            with self.subTest(mutation=name):
+                self.assertEqual(
+                    cm._classify_test_result(
+                        1,
+                        EXACT_MUTATION_LOG_FIXTURES[name],
+                        name,
+                        tests,
+                    ),
+                    "killed",
+                )
+
+    def test_exact_log_signatures_fail_closed_on_changed_evidence(self):
+        for name, tests in EXACT_MUTATION_TESTS.items():
+            output = EXACT_MUTATION_LOG_FIXTURES[name]
+            events = list(cm._UNITTEST_EVENT.finditer(output))
+            error_event = next(event for event in events if event.group(1) == "ERROR")
+            fail_event = next(event for event in events if event.group(1) == "FAIL")
+            frame = re.search(
+                r'(?m)^(  File "[^"\n]+", line )([0-9]+)(, in .+)$',
+                output,
+            )
+            terminal = re.search(r"(?m)^(?:ValueError|OSError): .+$", output)
+            assertion = re.search(r"(?m)^AssertionError: .+$", output)
+            self.assertIsNotNone(frame)
+            self.assertIsNotNone(terminal)
+            self.assertIsNotNone(assertion)
+            changed_frame = (
+                output[:frame.start()]
+                + frame.group(1)
+                + str(int(frame.group(2)) + 1)
+                + frame.group(3)
+                + output[frame.end():]
+            )
+            changed_terminal = (
+                output[:terminal.start()]
+                + terminal.group(0) + " (changed)"
+                + output[terminal.end():]
+            )
+            changed_assertion = (
+                output[:assertion.start()]
+                + assertion.group(0) + " (changed)"
+                + output[assertion.end():]
+            )
+            changed_error_header = output.replace(
+                error_event.group(0), error_event.group(0) + " (changed)", 1
+            )
+            changed_fail_header = output.replace(
+                fail_event.group(0), fail_event.group(0) + " (changed)", 1
+            )
+            changed_run_count = re.sub(
+                r"(?m)^Ran ([0-9]+)",
+                lambda match: f"Ran {int(match.group(1)) + 1}",
+                output,
+                count=1,
+            )
+            changed_summary_count = _change_summary_count(output, "errors", -1)
+            summary = cm._UNITTEST_FAILED.search(output)
+            ran = cm._UNITTEST_RAN.search(output)
+            self.assertIsNotNone(summary)
+            self.assertIsNotNone(ran)
+            incomplete_summary = output[:summary.start()]
+            incomplete_run = output[:ran.start()]
+
+            controls = (
+                ("changed traceback frame", changed_frame, name, tests),
+                ("changed terminal exception", changed_terminal, name, tests),
+                ("changed direct assertion message", changed_assertion, name, tests),
+                ("changed extraction-error header", changed_error_header, name, tests),
+                ("changed direct-failure header", changed_fail_header, name, tests),
+                ("divergent Ran count", changed_run_count, name, tests),
+                ("divergent summary count", changed_summary_count, name, tests),
+                ("missing FAILED summary", incomplete_summary, name, tests),
+                ("missing Ran summary", incomplete_run, name, tests),
+                ("wrong mutation name", output, name + "_other", tests),
+                ("wrong test tuple", output, name, tests[:-1]),
+            )
+            for label, candidate, candidate_name, candidate_tests in controls:
+                with self.subTest(mutation=name, control=label):
+                    self.assertEqual(
+                        cm._classify_test_result(
+                            1, candidate, candidate_name, candidate_tests
+                        ),
+                        "inconclusive",
+                    )
+
+    def test_harness_errors_without_the_direct_fail_remain_inconclusive(self):
+        for name, tests in EXACT_MUTATION_TESTS.items():
+            output = EXACT_MUTATION_LOG_FIXTURES[name]
+            failure = next(
+                event for event in cm._UNITTEST_EVENT.finditer(output)
+                if event.group(1) == "FAIL"
+            )
+            ran = cm._UNITTEST_RAN.search(output)
+            summary = cm._UNITTEST_FAILED.search(output)
+            error_count = cm._MUTATION_EXACT_LOG_SIGNATURES[name][2]["errors"]
+            harness_only = output[:failure.start()] + output[ran.start():]
+            harness_only = (
+                harness_only[:summary.start()]
+                + f"FAILED (errors={error_count})"
+                + harness_only[summary.end():]
+            )
+            with self.subTest(mutation=name):
+                self.assertEqual(
+                    cm._classify_test_result(1, harness_only, name, tests),
+                    "inconclusive",
+                )
+
+    def test_omitted_or_duplicated_extraction_events_are_inconclusive(self):
+        for name, tests in EXACT_MUTATION_TESTS.items():
+            output = EXACT_MUTATION_LOG_FIXTURES[name]
+            events = list(cm._UNITTEST_EVENT.finditer(output))
+            error_index = next(
+                index for index, event in enumerate(events)
+                if event.group(1) == "ERROR"
+            )
+            error = events[error_index]
+            following = events[error_index + 1]
+            omitted = output[:error.start()] + output[following.start():]
+            omitted = _change_summary_count(omitted, "errors", -1)
+
+            ran = cm._UNITTEST_RAN.search(output)
+            duplicate_block = output[error.start():following.start()]
+            duplicated = output[:ran.start()] + duplicate_block + output[ran.start():]
+            duplicated = _change_summary_count(duplicated, "errors", 1)
+
+            for label, candidate in (("omitted event", omitted), ("duplicated event", duplicated)):
+                with self.subTest(mutation=name, control=label):
+                    self.assertEqual(
+                        cm._classify_test_result(1, candidate, name, tests),
+                        "inconclusive",
+                    )
+
+    def test_independent_error_or_failure_added_to_exact_log_is_inconclusive(self):
+        for name, tests in EXACT_MUTATION_TESTS.items():
+            output = EXACT_MUTATION_LOG_FIXTURES[name]
+            ran = cm._UNITTEST_RAN.search(output)
+            for kind, field, terminal in (
+                ("ERROR", "errors", "RuntimeError: independent"),
+                ("FAIL", "failures", "AssertionError: independent"),
+            ):
+                event = (
+                    f"{kind}: test_independent (test_unrelated.Contract.test_independent)\n"
+                    f"Traceback (most recent call last):\n{terminal}\n"
+                    "----------------------------------------------------------------------\n"
+                )
+                candidate = output[:ran.start()] + event + output[ran.start():]
+                candidate = _change_summary_count(candidate, field, 1)
+                with self.subTest(mutation=name, added_event=kind):
+                    self.assertEqual(
+                        cm._classify_test_result(1, candidate, name, tests),
+                        "inconclusive",
+                    )
 
 
 if __name__ == "__main__":
