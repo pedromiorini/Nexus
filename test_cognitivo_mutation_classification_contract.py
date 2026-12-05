@@ -1428,6 +1428,70 @@ class MutationClassificationContract(unittest.TestCase):
                     "inconclusive",
                 )
 
+    def test_python_311_inspect_install_prefix_is_normalized_only(self):
+        local_inspect = (
+            "/home/ubuntu/.local/share/uv/python/"
+            "cpython-3.11.16-linux-x86_64-gnu/lib/python3.11/inspect.py"
+        )
+        ci_inspect = (
+            "/opt/hostedtoolcache/Python/3.11.18/x64/"
+            "lib/python3.11/inspect.py"
+        )
+        for name in ("ew_monolith_stops_reexporting", "sn_monolith_stops_reexporting"):
+            tests = EXACT_MUTATION_TESTS[name]
+            output = EXACT_MUTATION_LOG_FIXTURES[name]
+            with self.subTest(mutation=name, control="CI interpreter prefix"):
+                self.assertIn(local_inspect, output)
+                portable = output.replace(local_inspect, ci_inspect)
+                self.assertEqual(
+                    cm._classify_test_result(1, portable, name, tests),
+                    "killed",
+                )
+
+            unobserved_prefix = output.replace(
+                local_inspect,
+                "/opt/other/Python/3.11.18/x64/lib/python3.11/inspect.py",
+                1,
+            )
+            inline_path = output.replace(
+                "Traceback (most recent call last):",
+                f'Traceback (most recent call last):  File "{ci_inspect}"',
+                1,
+            )
+            for label, candidate in (
+                ("unobserved inspect.py prefix", unobserved_prefix),
+                ("inspect.py path outside frame line", inline_path),
+            ):
+                with self.subTest(mutation=name, control=label):
+                    self.assertEqual(
+                        cm._classify_test_result(1, candidate, name, tests),
+                        "inconclusive",
+                    )
+
+            changed_inspect_line, inspect_replacements = re.subn(
+                r'(?m)(  File "[^"\r\n]+/lib/python3\.11/inspect\.py", line )([0-9]+)',
+                lambda match: match.group(1) + str(int(match.group(2)) + 1),
+                output,
+                count=1,
+            )
+            self.assertEqual(inspect_replacements, 1)
+            project_frame, project_replacements = re.subn(
+                r'(?m)(  File "[^"\r\n]+/tools/cognitivo_eval\.py", line )([0-9]+)',
+                lambda match: match.group(1) + str(int(match.group(2)) + 1),
+                output,
+                count=1,
+            )
+            self.assertEqual(project_replacements, 1)
+            for label, candidate in (
+                ("changed inspect.py line", changed_inspect_line),
+                ("changed project frame line", project_frame),
+            ):
+                with self.subTest(mutation=name, control=label):
+                    self.assertEqual(
+                        cm._classify_test_result(1, candidate, name, tests),
+                        "inconclusive",
+                    )
+
     def test_four_preserved_exact_logs_are_contractual_kills(self):
         for name, tests in EXACT_MUTATION_TESTS.items():
             with self.subTest(mutation=name):

@@ -3208,9 +3208,10 @@ _HARNESS_FAILURE_SIGNATURES = {
 
 
 # Digest of every complete unittest event block, in observed order. Only the
-# per-run temporary directory and repo index are normalized; test headers,
-# traceback frames/source lines, terminal exceptions, separators and messages
-# remain byte-for-byte significant. Source logs: /tmp/pr243-inconclusive-triage/logs/.
+# per-run temporary directory/repo index and the Python 3.11 inspect.py install
+# prefix are normalized; other frames/source lines, headers, exceptions,
+# separators and messages remain byte-for-byte significant. Source logs:
+# /tmp/pr243-inconclusive-triage/logs/.
 _MUTATION_EXACT_LOG_SIGNATURES = {
     "ms_stats_cache_count_dropped": (
         MS_TESTS,
@@ -3231,23 +3232,33 @@ _MUTATION_EXACT_LOG_SIGNATURES = {
         24,
         {"failures": 1, "errors": 7},
         8,
-        "ae58427db5d8772e1922e6a3fceefeb499af9b5c5f74f31b49d7b84be9673ae0",
+        "e7b2247f2785b0583ab2f5083ad22994f80fe152e3f7839972c5d885c5ced8bc",
     ),
     "sn_monolith_stops_reexporting": (
         SN_TESTS,
         18,
         {"failures": 1, "errors": 4},
         5,
-        "705a07b5e46994e59e6b414d8670955314a0741436935f002f8f901e42c0e85e",
+        "b7dd4330ed5ea6ddff599db328357c4cb315d6e3fc0f4a55b57138b0ad73b62a",
     ),
 }
 _MUTATION_TEMP_ROOT = re.compile(r"(/tmp/nexus-cognitivo-mutation-)[^/\r\n]+/repo[0-9]+")
+_PYTHON_311_INSPECT_PATH = re.compile(
+    r'(?m)(^  File ")(?:'
+    r'/home/ubuntu/\.local/share/uv/python/'
+    r'cpython-3\.11\.16-linux-x86_64-gnu'
+    r'|/opt/hostedtoolcache/Python/3\.11\.18/x64'
+    r')(/lib/python3\.11/inspect\.py")'
+)
 
 
 def _mutation_event_log_digest(blocks) -> str:
     payload_parts = []
     for kind, header, details in blocks:
         normalized_details = _MUTATION_TEMP_ROOT.sub(r"\1<run>/repo", details)
+        normalized_details = _PYTHON_311_INSPECT_PATH.sub(
+            r"\1<python>\2", normalized_details
+        )
         payload_parts.append(f"{kind}\0{header}\0{normalized_details}\0")
     payload = "".join(payload_parts)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
