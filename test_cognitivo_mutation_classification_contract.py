@@ -628,6 +628,22 @@ class MutationClassificationContract(unittest.TestCase):
                 "failures=1, errors=1",
                 2,
             ),
+            (
+                "sc_declare_accepts_non_dict",
+                cm.SC_TESTS,
+                "ERROR: test_invalid_arguments "
+                "(test_scm_schema_contract.SC3DeclaredChannelTests.test_invalid_arguments)",
+                'Traceback (most recent call last):\n'
+                '  File "/tmp/tree/test_scm_schema_contract.py", line 127, in test_invalid_arguments\n'
+                '    cr.declare_intervention("A", [])\n'
+                '  File "/tmp/tree/core/cognitivo/causal_world_model.py", line 107, in declare_intervention\n'
+                '    for key, value in effects.items():\n'
+                '                      ^^^^^^^^^^^^^\n'
+                "AttributeError: 'list' object has no attribute 'items'",
+                (),
+                "errors=1",
+                1,
+            ),
         )
 
     def mcts_goal_type_error_output(
@@ -880,6 +896,38 @@ class MutationClassificationContract(unittest.TestCase):
                 run.assert_called_once()
                 self.assertEqual(run.call_args.args[1], tests)
                 self.assertEqual(result["status"], "killed")
+
+    def test_sc_declare_non_dict_error_requires_exact_contract_evidence(self):
+        name, tests, header, details, _, _, _ = next(
+            case for case in self.confirmed_mutation_signature_cases()
+            if case[0] == "sc_declare_accepts_non_dict"
+        )
+        exact = self.completed_failure_output(((header, details),), "errors=1", ran=1)
+        unrelated_error = (
+            "ERROR: test_unrelated (test_unrelated.Contract.test_unrelated)",
+            "Traceback (most recent call last):\nRuntimeError: unrelated",
+        )
+        controls = (
+            ("wrong mutation", exact, "sc_declare_blank_action", tests),
+            ("wrong tests", exact, name, tests[:-1]),
+            ("different argument", exact.replace('cr.declare_intervention("A", [])', 'cr.declare_intervention("A", {})'), name, tests),
+            ("different frame", exact.replace("in declare_intervention", "in helper"), name, tests),
+            ("different exception", exact.replace("AttributeError: 'list' object has no attribute 'items'", "TypeError: effects deve ser dict"), name, tests),
+            (
+                "additional unrelated error",
+                self.completed_failure_output(
+                    ((header, details), unrelated_error), "errors=2", ran=2
+                ),
+                name,
+                tests,
+            ),
+        )
+        for label, candidate, mutation_name, mutation_tests in controls:
+            with self.subTest(control=label):
+                self.assertEqual(
+                    cm._classify_test_result(1, candidate, mutation_name, mutation_tests),
+                    "inconclusive",
+                )
 
     def test_known_signature_rejects_nearby_mutant_test_and_failure_controls(self):
         name, tests, header, details, _, _, _ = self.confirmed_mutation_signature_cases()[3]

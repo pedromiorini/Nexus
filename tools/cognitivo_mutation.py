@@ -2683,6 +2683,10 @@ _MCTS_GOAL_TYPE_FRAME = re.compile(
     r"line [0-9]+, in _get_initial_state\s*$"
 )
 _MCTS_GOAL_TYPE_EXCEPTION = "AttributeError: 'int' object has no attribute 'lower'"
+_SC_DECLARE_EFFECTS_FRAME = re.compile(
+    r'(?m)^\s+File "[^"\r\n]*/core/cognitivo/causal_world_model\.py", '
+    r"line [0-9]+, in declare_intervention\s*$"
+)
 _CF_EXPLICIT_KWARGS_FRAME = re.compile(
     r'(?m)^\s+File "[^"\r\n]*/core/cognitivo/counterfactual\.py", '
     r"line [0-9]+, in explore_what_if\s*$"
@@ -2756,6 +2760,21 @@ def _module_import_cycle_signature(
 
 
 _MUTATION_FAILURE_SIGNATURES = {
+    "sc_declare_accepts_non_dict": (
+        SC_TESTS,
+        (
+            _signature_event(
+                "ERROR",
+                "ERROR: test_invalid_arguments "
+                "(test_scm_schema_contract.SC3DeclaredChannelTests.test_invalid_arguments)",
+                "Traceback (most recent call last):",
+                'cr.declare_intervention("A", [])',
+                _SC_DECLARE_EFFECTS_FRAME,
+                "for key, value in effects.items():",
+                terminal="AttributeError: 'list' object has no attribute 'items'",
+            ),
+        ),
+    ),
     "mcts_guard_goal_type": (
         MCTS_INPUT,
         (
@@ -3128,12 +3147,14 @@ _MUTATION_FAILURE_SIGNATURES = {
 }
 
 _MUTATION_EXACT_COUNTS = {
+    "sc_declare_accepts_non_dict": {"failures": 0, "errors": 1},
     "mcts_guard_goal_type": {"failures": 0, "errors": 1},
     "cf_explicit_kwargs_ignored": {"failures": 0, "errors": 7},
 }
 
 _MUTATION_ALL_EVENTS_MUST_MATCH = frozenset(
     {
+        "sc_declare_accepts_non_dict",
         "predictive_module_pulls_monolith",
         "cm_module_pulls_monolith",
         "tr_module_pulls_monolith",
