@@ -2691,6 +2691,14 @@ _MCTS_ZERO_EXPLORATION_FRAME = re.compile(
     r'(?m)^\s+File "[^"\r\n]*/core/cognitivo/mcts_planner\.py", '
     r"line [0-9]+, in __init__\s*$"
 )
+_MCTS_ITERATIONS_ZERO_PLAN_FRAME = re.compile(
+    r'(?m)^\s+File "[^"\r\n]*/core/cognitivo/mcts_planner\.py", '
+    r"line [0-9]+, in plan\s*$"
+)
+_MCTS_ITERATIONS_ZERO_EXTRACTION_FRAME = re.compile(
+    r'(?m)^\s+File "[^"\r\n]*/test_mcts_planner_extraction_contract\.py", '
+    r"line [0-9]+, in _plan\s*$"
+)
 _SC_DECLARE_EFFECTS_FRAME = re.compile(
     r'(?m)^\s+File "[^"\r\n]*/core/cognitivo/causal_world_model\.py", '
     r"line [0-9]+, in declare_intervention\s*$"
@@ -2875,6 +2883,34 @@ _MUTATION_FAILURE_SIGNATURES = {
                 _MCTS_ZERO_EXPLORATION_FRAME,
                 'raise ValueError("exploration_constant must be non-negative")',
                 terminal="ValueError: exploration_constant must be non-negative",
+            ),
+        ),
+    ),
+    "mcts_guard_iterations_zero_allowed": (
+        MCTS_INPUT,
+        (
+            _signature_event(
+                "ERROR",
+                "ERROR: test_zero_iterations_and_empty_goal_still_accepted "
+                "(test_mcts_planner_input_contract.MCTSPlannerPlanContractTests."
+                "test_zero_iterations_and_empty_goal_still_accepted)",
+                "Traceback (most recent call last):",
+                'self.planner.plan("secure", max_iterations=0)',
+                _MCTS_ITERATIONS_ZERO_PLAN_FRAME,
+                'raise ValueError("max_iterations must be non-negative")',
+                terminal="ValueError: max_iterations must be non-negative",
+            ),
+            _signature_event(
+                "ERROR",
+                "ERROR: test_zero_iterations_and_empty_goal_still_accepted "
+                "(test_mcts_planner_extraction_contract.MCTSPlannerExtractionContractTests."
+                "test_zero_iterations_and_empty_goal_still_accepted)",
+                "Traceback (most recent call last):",
+                '_plan(iterations=0)["iterations_run"]',
+                _MCTS_ITERATIONS_ZERO_EXTRACTION_FRAME,
+                _MCTS_ITERATIONS_ZERO_PLAN_FRAME,
+                'raise ValueError("max_iterations must be non-negative")',
+                terminal="ValueError: max_iterations must be non-negative",
             ),
         ),
     ),
@@ -3243,6 +3279,7 @@ _MUTATION_EXACT_COUNTS = {
     "mcts_guard_goal_type": {"failures": 0, "errors": 1},
     "mcts_guard_goal_none": {"failures": 0, "errors": 2},
     "mcts_guard_exploration_zero_allowed": {"failures": 0, "errors": 1},
+    "mcts_guard_iterations_zero_allowed": {"failures": 0, "errors": 2},
     "cf_explicit_kwargs_ignored": {"failures": 0, "errors": 7},
 }
 
@@ -3253,6 +3290,7 @@ _MUTATION_ALL_EVENTS_MUST_MATCH = frozenset(
         "scm_cf_observation_type_unchecked",
         "mcts_guard_goal_none",
         "mcts_guard_exploration_zero_allowed",
+        "mcts_guard_iterations_zero_allowed",
         "predictive_module_pulls_monolith",
         "cm_module_pulls_monolith",
         "tr_module_pulls_monolith",
@@ -3465,6 +3503,25 @@ def _signature_event_family_matches(block, signature) -> bool:
     return True
 
 
+def _signature_event_markers_are_ordered(block, signature) -> bool:
+    """Confere a ordem dos marcadores quando a assinatura é evidência sequencial."""
+    _, _, markers, _ = signature
+    details = block[2]
+    cursor = 0
+    for marker in markers:
+        match = marker.search(details, cursor) if isinstance(marker, re.Pattern) else None
+        if isinstance(marker, str):
+            position = details.find(marker, cursor)
+            if position < 0:
+                return False
+            cursor = position + len(marker)
+        elif match is not None:
+            cursor = match.end()
+        else:
+            return False
+    return True
+
+
 def _matching_mutation_signatures(output: str, ran_start: int) -> list[str]:
     blocks = _unittest_event_blocks(output, ran_start)
     return [
@@ -3605,6 +3662,27 @@ def _classify_test_result(
             if ran_count_value < len(signatures) or any(
                 sum(_signature_event_matches(block, signature) for block in blocks) != 1
                 for signature in signatures
+            ):
+                return "inconclusive"
+        if matched_name == "mcts_guard_iterations_zero_allowed":
+            try:
+                ran_count_value = _parse_unittest_count(ran_count)
+            except (ValueError, OverflowError):
+                return "inconclusive"
+            if (
+                counts not in ({"errors": 2}, {"errors": 2, "failures": 0})
+                or ran_count_value < len(signatures)
+                or len(blocks) != len(signatures)
+                or any(
+                    sum(_signature_event_matches(block, signature) for block in blocks) != 1
+                    for signature in signatures
+                )
+                or any(
+                    not _signature_event_markers_are_ordered(block, signature)
+                    for block in blocks
+                    for signature in signatures
+                    if _signature_event_matches(block, signature)
+                )
             ):
                 return "inconclusive"
         if matched_name == "cf_explicit_kwargs_ignored" and any(

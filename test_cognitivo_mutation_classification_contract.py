@@ -729,6 +729,38 @@ class MutationClassificationContract(unittest.TestCase):
                 "errors=1",
                 21,
             ),
+            (
+                "mcts_guard_iterations_zero_allowed",
+                cm.MCTS_INPUT,
+                "ERROR: test_zero_iterations_and_empty_goal_still_accepted "
+                "(test_mcts_planner_input_contract.MCTSPlannerPlanContractTests."
+                "test_zero_iterations_and_empty_goal_still_accepted)",
+                'Traceback (most recent call last):\n'
+                '  File "/tmp/tree/test_mcts_planner_input_contract.py", line 78, '
+                'in test_zero_iterations_and_empty_goal_still_accepted\n'
+                '    self.assertEqual(self.planner.plan("secure", max_iterations=0).iterations_run, 0)\n'
+                '  File "/tmp/tree/core/cognitivo/mcts_planner.py", line 529, in plan\n'
+                '    raise ValueError("max_iterations must be non-negative")\n'
+                'ValueError: max_iterations must be non-negative',
+                (
+                    (
+                        "ERROR: test_zero_iterations_and_empty_goal_still_accepted "
+                        "(test_mcts_planner_extraction_contract.MCTSPlannerExtractionContractTests."
+                        "test_zero_iterations_and_empty_goal_still_accepted)",
+                        'Traceback (most recent call last):\n'
+                        '  File "/tmp/tree/test_mcts_planner_extraction_contract.py", line 103, '
+                        'in test_zero_iterations_and_empty_goal_still_accepted\n'
+                        '    self.assertEqual(_plan(iterations=0)["iterations_run"], 0)\n'
+                        '  File "/tmp/tree/test_mcts_planner_extraction_contract.py", line 55, in _plan\n'
+                        '    result = _module().RealMCTSPlanner(**kwargs).plan(goal, max_iterations=iterations)\n'
+                        '  File "/tmp/tree/core/cognitivo/mcts_planner.py", line 529, in plan\n'
+                        '    raise ValueError("max_iterations must be non-negative")\n'
+                        'ValueError: max_iterations must be non-negative',
+                    ),
+                ),
+                "errors=2",
+                21,
+            ),
         )
 
     def mcts_goal_type_error_output(
@@ -1292,6 +1324,120 @@ class MutationClassificationContract(unittest.TestCase):
                     cm._classify_test_result(1, candidate, mutation_name, mutation_tests),
                     "inconclusive",
                 )
+
+    def test_mcts_iterations_zero_requires_both_direct_contract_errors(self):
+        name, tests, header, details, extra_events, summary, ran = next(
+            case for case in self.confirmed_mutation_signature_cases()
+            if case[0] == "mcts_guard_iterations_zero_allowed"
+        )
+        exact = self.completed_failure_output(
+            ((header, details),) + extra_events, summary, ran=ran
+        )
+        unrelated_error = (
+            "ERROR: test_unrelated (test_unrelated.Contract.test_unrelated)",
+            "Traceback (most recent call last):\nRuntimeError: unrelated",
+        )
+        first_only = self.completed_failure_output(((header, details),), "errors=1", ran=1)
+        second_only = self.completed_failure_output(extra_events, "errors=1", ran=1)
+        duplicated_first = self.completed_failure_output(
+            ((header, details), (header, details)), "errors=2", ran=2
+        )
+        reordered_details = details.replace(
+            '  File "/tmp/tree/core/cognitivo/mcts_planner.py", line 529, in plan\n'
+            '    raise ValueError("max_iterations must be non-negative")',
+            '    raise ValueError("max_iterations must be non-negative")\n'
+            '  File "/tmp/tree/core/cognitivo/mcts_planner.py", line 529, in plan',
+            1,
+        )
+        reordered_traceback = exact.replace(details, reordered_details, 1)
+        controls = (
+            ("wrong mutation", exact, "mcts_guard_iterations_negative", tests),
+            ("wrong test list", exact, name, tests[:-1]),
+            (
+                "different input call in first test",
+                exact.replace("max_iterations=0", "max_iterations=1", 1),
+                name,
+                tests,
+            ),
+            (
+                "different input call in extraction test",
+                exact.replace("_plan(iterations=0)", "_plan(iterations=1)", 1),
+                name,
+                tests,
+            ),
+            (
+                "different first test",
+                exact.replace("test_zero_iterations_and_empty_goal_still_accepted", "test_other", 1),
+                name,
+                tests,
+            ),
+            (
+                "different extraction test",
+                exact.replace(
+                    "test_mcts_planner_extraction_contract.MCTSPlannerExtractionContractTests.",
+                    "test_other_extraction.OtherTests.",
+                    1,
+                ),
+                name,
+                tests,
+            ),
+            ("different source frame", exact.replace("in plan", "in helper", 1), name, tests),
+            (
+                "different exception",
+                exact.replace(
+                    "ValueError: max_iterations must be non-negative",
+                    "ValueError: other iteration limit",
+                    1,
+                ),
+                name,
+                tests,
+            ),
+            ("missing extraction signature", first_only, name, tests),
+            ("missing plan signature", second_only, name, tests),
+            ("duplicated first instead of second", duplicated_first, name, tests),
+            ("traceback markers out of order", reordered_traceback, name, tests),
+            ("Ran below distinct error count", exact.replace("Ran 21 tests in", "Ran 1 test in", 1), name, tests),
+            (
+                "additional unrelated error",
+                self.completed_failure_output(
+                    ((header, details),) + extra_events + (unrelated_error,),
+                    "errors=3",
+                    ran=22,
+                ),
+                name,
+                tests,
+            ),
+        )
+        self.assertEqual(cm._classify_test_result(1, exact, name, tests), "killed")
+        for label, candidate, mutation_name, mutation_tests in controls:
+            with self.subTest(control=label):
+                self.assertEqual(
+                    cm._classify_test_result(1, candidate, mutation_name, mutation_tests),
+                    "inconclusive",
+                )
+        with mock.patch.object(
+            cm, "_parse_unittest_count", side_effect=[2, ValueError("too many digits")]
+        ):
+            self.assertEqual(
+                cm._classify_test_result(1, exact, name, tests),
+                "inconclusive",
+            )
+
+    def test_mcts_iterations_zero_accepts_explicit_zero_failures_count(self):
+        name, tests, header, details, extra_events, summary, ran = next(
+            case for case in self.confirmed_mutation_signature_cases()
+            if case[0] == "mcts_guard_iterations_zero_allowed"
+        )
+        exact = self.completed_failure_output(
+            ((header, details),) + extra_events, summary, ran=ran
+        )
+        explicit_zero_failures = exact.replace(
+            "FAILED (errors=2)", "FAILED (errors=2, failures=0)", 1
+        )
+        self.assertEqual(
+            cm._classify_test_result(1, explicit_zero_failures, name, tests),
+            "killed",
+        )
 
     def test_mcts_goal_type_error_rejects_multiple_errors_and_mixed_counts(self):
         second_error = (
