@@ -29,7 +29,7 @@ EXISTING_TEST_SHA256 = {
     "test_causal_extraction_contract.py": "4c74b94dab52980246caf9116ebef931cb1ad893673a1467de27c08ebceece49",
     "test_causal_world_model_extraction_contract.py": "84461bd94f2fa50ab40924b437410c870399defbfd791b3cd4f8cda4a94bf34d",
     "test_central_router_contract.py": "069b2afb54835f1acd8ee342ceb1ae92d1ff0931932a47bdfa5f53715af0921c",
-    "test_ci_gate_shard_contract.py": "4ad45ff92b08203d419c7d3eb6a1ffb676a7dbf74235c8a2027e44ecbd4b527f",
+    "test_ci_gate_shard_contract.py": "678f919a2c7bee9a5e1e3592f3d77b9b10f76a8dbdc99f28b6c432741e358b1f",
     "test_cognitivo_eval_cli_contract.py": "94476fcacf9b27ae1ace2b5b71e89de00c3284fa341429422dfd090baa5eb457",
     "test_cognitivo_mutation_parallel_contract.py": "3c30f34f3a638ce4ebbb6dc5304e7aa395efcc0d47f9c03ee563532bb3127977",
     "test_cognitivo_mutation_preflight_edges_contract.py": "834600135a863a1c80e268ccae12e2e005afc7fafb0922535dd3ba75e12bdd9b",

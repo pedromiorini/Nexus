@@ -199,7 +199,12 @@ class WorkflowStructureContract(unittest.TestCase):
         self.assertEqual(job["timeout-minutes"], 20)
         for step in job["steps"]:
             self.assertFalse(step.get("continue-on-error", False), step.get("name"))
-            self.assertNotIn("if", step, step.get("name"))
+            is_cognitive_report_upload = (
+                step.get("name") == "Retain cognitivo mutation report"
+                and "upload-artifact" in str(step.get("uses", ""))
+            )
+            expected_if = "always()" if is_cognitive_report_upload else None
+            self.assertEqual(step.get("if"), expected_if, step.get("name"))
         self.assertNotIn("needs", job)
 
     def test_attestation_still_requires_every_gate(self):
