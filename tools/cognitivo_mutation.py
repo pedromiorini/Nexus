@@ -7,6 +7,7 @@ Exit 0 só se todo mutante declarado for aplicável e morto.
 """
 from __future__ import annotations
 
+import ast
 import concurrent.futures
 import hashlib
 import json
@@ -17,6 +18,7 @@ import shutil
 import sys
 import tempfile
 import time
+import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -3469,6 +3471,197 @@ _HARNESS_FAILURE_SIGNATURES = {
 }
 
 
+def _eof_fingerprint_assertion_signature(
+    test_module: str,
+    test_class: str,
+    test_method: str,
+    *,
+    case_id: str | None = None,
+):
+    header = f"FAIL: {test_method} ({test_module}.{test_class}.{test_method})"
+    if case_id is not None:
+        header += f" (cid='{case_id}')"
+    return _signature_event(
+        "FAIL",
+        header,
+        "Traceback (most recent call last):",
+        re.compile(r"(?m)^AssertionError: .+$"),
+    )
+
+
+_EOF_FINGERPRINT_ASSERTION_TEST = (
+    "test_pre_registered_checks_match_the_frozen_fingerprint"
+)
+_EOF_ASSERTION_EXCEPTION_LINE = re.compile(
+    r"(?m)^([A-Za-z_][A-Za-z0-9_.]*):"
+)
+_EOF_ASSERTION_DIFF_SET_ITEMS = re.compile(
+    r"Items in the (?:first set but not the second|second set but not the first):"
+)
+_EOF_ASSERTION_SET_DIFF_EXPECTED_ITEMS = {
+    ("sn_stats_avg_floor_two", "test_cli_reports_no_failure_and_exits_0"): frozenset(
+        {"SN5", "SN6"}
+    ),
+    ("sn_stats_avg_only_active", "test_cli_reports_no_failure_and_exits_0"): frozenset(
+        {"SN1", "SN5", "SN6"}
+    ),
+}
+_EOF_ASSERTION_LIST_DIFF_EXPECTED_VALUES = {
+    (
+        "cm_stats_dimensions_dropped",
+        "test_cli_passes_and_exits_0",
+    ): (["CM1", "CM5", "CM6", "CM9"], []),
+    (
+        "cm_stats_dimensions_dropped",
+        "test_cm9_guard_and_frozen_digests_fail_closed",
+    ): (
+        [4, 11, 12, 20, 25, 26, 36, 39, 52, 58, 61, 64, 66, 67, 71, 76, 78, 81, 89, 91, 93, 94, 100, 111, 116],
+        [4],
+    ),
+    (
+        "tr_stats_relations_zero",
+        "test_cli_passes_and_exits_0",
+    ): (["TR1", "TR4", "TR6"], []),
+}
+_EOF_ASSERTION_SHA256_DIFF = re.compile(r"'([0-9a-f]{64})' != '([0-9a-f]{64})'")
+_EOF_ASSERTION_SEPARATOR = re.compile(r"[-=]{5,}")
+# SHA-256 of the exact assertion message plus unittest diff-tail lines, joined
+# with newlines and excluding the event separator. Only the two registered set
+# diffs sort their tail lines because set display order varies between runs.
+# These 22 records are keyed by mutant, test method, and cid so unknown
+# diagnostics fail closed.
+# Source: Python 3.11.16 targeted baseline + exactly eight mutants, final6 run.
+_EOF_ASSERTION_DIAGNOSTIC_SHA256 = {
+    ("cm_stats_dimensions_dropped", "test_pre_registered_checks_match_the_frozen_fingerprint", "CM1"): "a3766d9533c7ce3cee858fa5fa3bf2096afda1d2a9dc7e9c3779ec60829b720b",
+    ("cm_stats_dimensions_dropped", "test_pre_registered_checks_match_the_frozen_fingerprint", "CM5"): "e42286b3ec635ec7aa1d662c0b04b9c018d2f9857dcd61c5e5e438bd59bb792e",
+    ("cm_stats_dimensions_dropped", "test_pre_registered_checks_match_the_frozen_fingerprint", "CM6"): "0b2e59efafade7283f07f1dbaef10a29b14b5b2081ef13fe3d4fb17f930ff87a",
+    ("cm_stats_dimensions_dropped", "test_pre_registered_checks_match_the_frozen_fingerprint", "CM9"): "60bfb7491094529ef707dee31c67141affe91a88ea09606103c9da949ba6b262",
+    ("cm_stats_dimensions_dropped", "test_pre_registered_checks_match_the_frozen_fingerprint", None): "bf2a67c9114567e20fa17c0da1cfba5d757c7db4d964104c29015ba3146411b5",
+    ("cm_stats_dimensions_dropped", "test_cli_passes_and_exits_0", None): "5f60176458523465ad6e6ca949d8c4328480bb86cc0a742bf64fb39a32224bfb",
+    ("cm_stats_dimensions_dropped", "test_cm9_guard_and_frozen_digests_fail_closed", None): "0142302507a05e5b132f83d60efee618e886270104d647e5106bcfc51a0710d4",
+    ("sn_stats_avg_floor_two", "test_pre_registered_checks_match_the_frozen_fingerprint", "SN5"): "0d67265514e47b2dea35afa2f7fb48cf703978a53281c318a2596ecdcc53b813",
+    ("sn_stats_avg_floor_two", "test_pre_registered_checks_match_the_frozen_fingerprint", "SN6"): "8a87f08fd9d5130a9ad0e4319ab9510173b9c0b54aef17b996c8244a63ad7cfd",
+    ("sn_stats_avg_floor_two", "test_pre_registered_checks_match_the_frozen_fingerprint", None): "00e084984a207431ad7b60cf4149d42dda194cfa0e211f2a8e6ba0d3fb38a930",
+    ("sn_stats_avg_floor_two", "test_cli_reports_no_failure_and_exits_0", None): "951decc0ffa723777f4a2f0950d09590c91a242cfd53ea1413181cce0595d6a6",
+    ("sn_stats_avg_only_active", "test_pre_registered_checks_match_the_frozen_fingerprint", "SN1"): "10afb75085429dad60480e6396ec2488e908219b432365d6e38f98229dc4ed64",
+    ("sn_stats_avg_only_active", "test_pre_registered_checks_match_the_frozen_fingerprint", "SN5"): "fc1399619973f520caa27c4642eb68b2b9d24b6351fac2f920e581a05bdd73a4",
+    ("sn_stats_avg_only_active", "test_pre_registered_checks_match_the_frozen_fingerprint", "SN6"): "d6860af7dddef2c5c6d03d3df02c0cabe0695fa8fb8ff6ef7e9a1094f8eba276",
+    ("sn_stats_avg_only_active", "test_pre_registered_checks_match_the_frozen_fingerprint", None): "43d73e47c4e5f0ce554fa6ff44a7075300166078e0ad1fde6f1fdbfb19b36cdf",
+    ("sn_stats_avg_only_active", "test_cli_reports_no_failure_and_exits_0", None): "bbe3c18566996fcc506c5a7158226399741f7602cc8f7378affefe9673901db7",
+    ("tr_stats_relations_zero", "test_pre_registered_checks_match_the_frozen_fingerprint", "TR1"): "1731cba14f2fb3210c920f35451324b2913924c9c355d7cddc247b7d55242ba3",
+    ("tr_stats_relations_zero", "test_pre_registered_checks_match_the_frozen_fingerprint", "TR4"): "cebb10c72f526f94384b6225affd976d506dd1e2a4a8a7fdd06934dd21f2b267",
+    ("tr_stats_relations_zero", "test_pre_registered_checks_match_the_frozen_fingerprint", "TR6"): "d26df7a2013957ed2ceaf59d8f1fcd00aeb20f2efe95b5ac3fc1fa23550c2a1f",
+    ("tr_stats_relations_zero", "test_pre_registered_checks_match_the_frozen_fingerprint", None): "d64751141c8c95601726c755a175c0859b8563e1224003511ec2225f2e4d8933",
+    ("tr_stats_relations_zero", "test_cli_passes_and_exits_0", None): "3f9c90a32284c310f7e58087d57f358a255e68d56ac7d8fa37934efbf9222e63",
+    ("tr_stats_relations_zero", "test_wrong_golden_fails_tr6_and_exits_1", None): "8c083d0687f79808d8cf22c29e913fa0643cad3e9bb80d9eb653c1be174269c5",
+}
+_EOF_ASSERTION_CASES = {
+    "cm_stats_dimensions_dropped": (
+        CM_TESTS,
+        26,
+        "test_contextual_memory_contract",
+        "ContextualMemoryExtractionContractTests",
+        ("CM1", "CM5", "CM6", "CM9"),
+        (
+            (
+                "ContextualMemoryHarnessNegativeContractTests",
+                "test_cli_passes_and_exits_0",
+            ),
+            (
+                "ContextualMemoryHarnessNegativeContractTests",
+                "test_cm9_guard_and_frozen_digests_fail_closed",
+            ),
+        ),
+    ),
+    "sn_stats_avg_floor_two": (
+        SN_TESTS,
+        18,
+        "test_semantic_networks_contract",
+        "SemanticNetworksExtractionContractTests",
+        ("SN5", "SN6"),
+        (
+            (
+                "SemanticNetworksHarnessNegativeContractTests",
+                "test_cli_reports_no_failure_and_exits_0",
+            ),
+        ),
+    ),
+    "sn_stats_avg_only_active": (
+        SN_TESTS,
+        18,
+        "test_semantic_networks_contract",
+        "SemanticNetworksExtractionContractTests",
+        ("SN1", "SN5", "SN6"),
+        (
+            (
+                "SemanticNetworksHarnessNegativeContractTests",
+                "test_cli_reports_no_failure_and_exits_0",
+            ),
+        ),
+    ),
+    "tr_stats_relations_zero": (
+        TR_TESTS,
+        19,
+        "test_temporal_reasoning_contract",
+        "TemporalReasoningExtractionContractTests",
+        ("TR1", "TR4", "TR6"),
+        (
+            (
+                "TemporalReasoningHarnessNegativeContractTests",
+                "test_cli_passes_and_exits_0",
+            ),
+            (
+                "TemporalReasoningHarnessNegativeContractTests",
+                "test_wrong_golden_fails_tr6_and_exits_1",
+            ),
+        ),
+    ),
+}
+
+
+def _eof_fingerprint_assertion_signatures(
+    test_module, extraction_class, case_ids, extra_events
+):
+    signatures = [
+        _eof_fingerprint_assertion_signature(
+            test_module,
+            extraction_class,
+            _EOF_FINGERPRINT_ASSERTION_TEST,
+            case_id=case_id,
+        )
+        for case_id in case_ids
+    ]
+    signatures.append(
+        _eof_fingerprint_assertion_signature(
+            test_module, extraction_class, _EOF_FINGERPRINT_ASSERTION_TEST
+        )
+    )
+    signatures.extend(
+        _eof_fingerprint_assertion_signature(test_module, test_class, test_method)
+        for test_class, test_method in extra_events
+    )
+    return tuple(signatures)
+
+
+_MUTATION_EOF_ASSERTION_SIGNATURES = {
+    name: (
+        expected_tests,
+        expected_ran,
+        _eof_fingerprint_assertion_signatures(
+            test_module, extraction_class, case_ids, extra_events
+        ),
+    )
+    for name, (
+        expected_tests,
+        expected_ran,
+        test_module,
+        extraction_class,
+        case_ids,
+        extra_events,
+    ) in _EOF_ASSERTION_CASES.items()
+}
+
+
 # Digest of every complete unittest event block, in observed order. Only the
 # per-run temporary directory/repo index and the Python 3.11 inspect.py install
 # prefix are normalized; other frames/source lines, headers, exceptions,
@@ -3480,28 +3673,48 @@ _MUTATION_EXACT_LOG_SIGNATURES = {
         28,
         {"failures": 1, "errors": 4},
         5,
-        "3fc3d03acc9d8d9f31cad3dbd400c73a3fe3e4720cd427c3d93e909cc91981ff",
+        frozenset(
+            {
+                "3fc3d03acc9d8d9f31cad3dbd400c73a3fe3e4720cd427c3d93e909cc91981ff",
+                "d967546a82dad4d6c1c94abfda624aa14e9eb8ede3f5706b817d2fa645385101",
+            }
+        ),
     ),
     "ew_stats_weighted_dropped": (
         EW_TESTS,
         24,
         {"failures": 1, "errors": 6},
         7,
-        "8b20fafb2d68b68cdb7ddbbccaf4edac259d4d73ac66263d2186e63ac4ec07ae",
+        frozenset(
+            {
+                "8b20fafb2d68b68cdb7ddbbccaf4edac259d4d73ac66263d2186e63ac4ec07ae",
+                "0137d855fdfe1f7cd7e57fd807746789cb3af7c314117a2e7e41576a24bc21a9",
+            }
+        ),
     ),
     "ew_monolith_stops_reexporting": (
         EW_TESTS,
         24,
         {"failures": 1, "errors": 7},
         8,
-        "e7b2247f2785b0583ab2f5083ad22994f80fe152e3f7839972c5d885c5ced8bc",
+        frozenset(
+            {
+                "e7b2247f2785b0583ab2f5083ad22994f80fe152e3f7839972c5d885c5ced8bc",
+                "b26a831545e0888be95a07c3dd583c09bbaae9a753353471f91bf6741b5de1fc",
+            }
+        ),
     ),
     "sn_monolith_stops_reexporting": (
         SN_TESTS,
         18,
         {"failures": 1, "errors": 4},
         5,
-        "b7dd4330ed5ea6ddff599db328357c4cb315d6e3fc0f4a55b57138b0ad73b62a",
+        frozenset(
+            {
+                "b7dd4330ed5ea6ddff599db328357c4cb315d6e3fc0f4a55b57138b0ad73b62a",
+                "4d30381f5550eab2d79848d8f2fa4c3b0ec730a3648a2d505b137b8c7cbbba12",
+            }
+        ),
     ),
 }
 _MUTATION_TEMP_ROOT = re.compile(r"(/tmp/nexus-cognitivo-mutation-)[^/\r\n]+/repo[0-9]+")
@@ -3524,6 +3737,13 @@ def _mutation_event_log_digest(blocks) -> str:
         payload_parts.append(f"{kind}\0{header}\0{normalized_details}\0")
     payload = "".join(payload_parts)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def _mutation_event_log_digest_matches(blocks, expected_digests) -> bool:
+    actual_digest = _mutation_event_log_digest(blocks)
+    if isinstance(expected_digests, str):
+        return actual_digest == expected_digests
+    return actual_digest in expected_digests
 
 
 def _parse_unittest_count(value: str) -> int:
@@ -3625,6 +3845,154 @@ def _signature_event_markers_are_ordered(block, signature) -> bool:
         else:
             return False
     return True
+
+
+def _eof_assertion_tail_lines(details: str, assertion_index: int) -> list[str] | None:
+    lines = details.splitlines()[assertion_index + 1 :]
+    while lines and not lines[-1].strip():
+        lines.pop()
+    if not lines or _EOF_ASSERTION_SEPARATOR.fullmatch(lines[-1].strip()) is None:
+        return None
+    lines.pop()
+    while lines and not lines[-1].strip():
+        lines.pop()
+    if any(
+        _EOF_ASSERTION_SEPARATOR.fullmatch(line.strip())
+        for line in lines
+    ):
+        return None
+    return lines
+
+
+def _unittest_assertion_lines(actual, expected) -> list[str] | None:
+    try:
+        unittest.TestCase().assertEqual(actual, expected)
+    except AssertionError as exc:
+        return str(exc).splitlines()
+    return None
+
+
+def _eof_fingerprint_assertion_event_matches(
+    block, signature, expected_message_digest, expected_set_items=None,
+    expected_list_values=None,
+) -> bool:
+    if not _signature_event_matches(block, signature):
+        return False
+    details = block[2]
+    if _EOF_ASSERTION_EXCEPTION_LINE.findall(details) != ["AssertionError"]:
+        return False
+    assertion_lines = [
+        index
+        for index, line in enumerate(details.splitlines())
+        if line.startswith("AssertionError: ")
+    ]
+    if len(assertion_lines) != 1:
+        return False
+
+    assertion_message = details.splitlines()[assertion_lines[0]][
+        len("AssertionError: ") :
+    ]
+    tail_lines = _eof_assertion_tail_lines(details, assertion_lines[0])
+    if tail_lines is None:
+        return False
+    is_set_items = (
+        _EOF_ASSERTION_DIFF_SET_ITEMS.fullmatch(assertion_message) is not None
+    )
+    if is_set_items != (expected_set_items is not None):
+        return False
+    digest_tail_lines = sorted(tail_lines) if is_set_items else tail_lines
+    diagnostic = "\n".join([assertion_message, *digest_tail_lines])
+    if hashlib.sha256(diagnostic.encode("utf-8")).hexdigest() != expected_message_digest:
+        return False
+    if is_set_items:
+        set_items = []
+        for line in tail_lines:
+            try:
+                value = ast.literal_eval(line)
+            except (SyntaxError, ValueError):
+                return False
+            if not isinstance(value, str):
+                return False
+            set_items.append(value)
+        return (
+            len(set_items) == len(expected_set_items)
+            and frozenset(set_items) == expected_set_items
+        )
+    if expected_list_values is not None:
+        actual, expected = expected_list_values
+        expected_lines = _unittest_assertion_lines(list(actual), list(expected))
+        return (
+            expected_lines is not None
+            and expected_lines[0] == assertion_message
+            and tail_lines == expected_lines[1:]
+        )
+    if expected_set_items is not None:
+        return False
+    hash_diff = _EOF_ASSERTION_SHA256_DIFF.fullmatch(assertion_message)
+    if hash_diff is not None:
+        expected_lines = _unittest_assertion_lines(hash_diff.group(1), hash_diff.group(2))
+        return (
+            expected_lines is not None
+            and expected_lines[0] == assertion_message
+            and tail_lines == expected_lines[1:]
+        )
+    return not tail_lines
+
+
+def _eof_fingerprint_assertion_case_matches(
+    output, ran_start, ran_line, ran_count, counts, expected_ran, signatures,
+    mutation_name,
+) -> bool:
+    blocks = _unittest_event_blocks(output, ran_start)
+
+    def event_matches(block, signature):
+        header = signature[1]
+        event_name = header.split(" (", 1)[0]
+        if event_name.startswith("FAIL: "):
+            event_name = event_name[len("FAIL: ") :]
+        case_match = re.search(r" \(cid='([^']+)'\)$", header)
+        case_id = case_match.group(1) if case_match else None
+        expected_message_digest = _EOF_ASSERTION_DIAGNOSTIC_SHA256.get(
+            (mutation_name, event_name, case_id)
+        )
+        if expected_message_digest is None:
+            return False
+        expected_set_items = _EOF_ASSERTION_SET_DIFF_EXPECTED_ITEMS.get(
+            (mutation_name, event_name)
+        )
+        expected_list_values = _EOF_ASSERTION_LIST_DIFF_EXPECTED_VALUES.get(
+            (mutation_name, event_name)
+        )
+        return _eof_fingerprint_assertion_event_matches(
+            block,
+            signature,
+            expected_message_digest,
+            expected_set_items,
+            expected_list_values,
+        )
+
+    return (
+        ran_count == str(expected_ran)
+        and ran_line.startswith(f"Ran {expected_ran} tests in ")
+        and counts == {"failures": len(signatures)}
+        and len(blocks) == len(signatures)
+        and _unittest_event_counts_match(output, ran_start, counts)
+        and all(block[0] == "FAIL" for block in blocks)
+        and all(
+            sum(
+                event_matches(block, signature)
+                for block in blocks
+            )
+            == 1
+            for signature in signatures
+        )
+        # The two set-diff tails may reorder their values, but event blocks
+        # themselves must remain in the observed order.
+        and all(
+            event_matches(block, signature)
+            for block, signature in zip(blocks, signatures)
+        )
+    )
 
 
 def _matching_mutation_signatures(output: str, ran_start: int) -> list[str]:
@@ -3730,7 +4098,7 @@ def _classify_test_result(
             or counts != expected_counts
             or len(blocks) != expected_events
             or not _unittest_event_counts_match(output, ran_summaries[0].start(), counts)
-            or _mutation_event_log_digest(blocks) != expected_digest
+            or not _mutation_event_log_digest_matches(blocks, expected_digest)
         ):
             return "inconclusive"
         return "killed"
@@ -3831,6 +4199,41 @@ def _classify_test_result(
     if mutation_name in _MUTATION_FAILURE_SIGNATURES:
         return "inconclusive"
 
+    blocks = _unittest_event_blocks(output, ran_summaries[0].start())
+    eof_assertion_candidates = [
+        name
+        for name, (_, _, signatures) in _MUTATION_EOF_ASSERTION_SIGNATURES.items()
+        if any(
+            _signature_event_matches(block, signature)
+            for block in blocks
+            for signature in signatures
+        )
+    ]
+    if eof_assertion_candidates:
+        exact_eof_assertion_cases = [
+            name
+            for name in eof_assertion_candidates
+            if _eof_fingerprint_assertion_case_matches(
+                output,
+                ran_summaries[0].start(),
+                ran_lines[0].group(0),
+                ran_count,
+                counts,
+                _MUTATION_EOF_ASSERTION_SIGNATURES[name][1],
+                _MUTATION_EOF_ASSERTION_SIGNATURES[name][2],
+                name,
+            )
+        ]
+        if len(exact_eof_assertion_cases) != 1:
+            return "inconclusive"
+        matched_eof_case = exact_eof_assertion_cases[0]
+        if (
+            mutation_name != matched_eof_case
+            or mutation_tests != _MUTATION_EOF_ASSERTION_SIGNATURES[matched_eof_case][0]
+        ):
+            return "inconclusive"
+        return "killed"
+
     harness_signature = _HARNESS_FAILURE_SIGNATURES.get(mutation_name)
     if harness_signature is not None:
         expected_tests, signature = harness_signature
@@ -3847,6 +4250,9 @@ def _classify_test_result(
             and _unittest_event_counts_match(output, ran_summaries[0].start(), counts)
         ):
             return "harness_failure"
+        return "inconclusive"
+
+    if mutation_name in _MUTATION_EOF_ASSERTION_SIGNATURES:
         return "inconclusive"
 
     if failures > 0 and errors == 0:

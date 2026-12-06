@@ -1,0 +1,221 @@
+{
+  "source_run": "/tmp/nexus_pr245_eof_classifier_final6_py311.json",
+  "python": "3.11.16",
+  "events": [
+    {
+      "mutation": "cm_stats_dimensions_dropped",
+      "event": "test_pre_registered_checks_match_the_frozen_fingerprint",
+      "case_id": "CM1",
+      "assertion_message": "False is not true : {'id': 'CM1', 'value': {'reference_matches': 23, 'count': 120, 'mutated_inputs': 0, 'meta_bad': 0}, 'limit': '120/120 iguais à referência independente; 0 entradas alteradas; ids e timestamps válidos', 'passed': False}",
+      "tail_lines": []
+    },
+    {
+      "mutation": "cm_stats_dimensions_dropped",
+      "event": "test_pre_registered_checks_match_the_frozen_fingerprint",
+      "case_id": "CM5",
+      "assertion_message": "False is not true : {'id': 'CM5', 'value': {'fresh_stats': {'total_encodings': 0, 'total_retrievals': 0, 'context_matched_retrievals': 0, 'context_match_rate': 0.0, 'stored_memories': 0, 'current_context_dimensions': 0}, 'counters': {'stats': {'total_encodings': 2, 'total_retrievals': 2, 'context_matched_retrievals': 1, 'context_match_rate': 0.5, 'stored_memories': 2, 'current_context_dimensions': 0}, 'retrieval_counts': [1, 1]}, 'collaborators': {'ltm_calls': [['c', 'contextual', 0.7], ['5', 'contextual', 0.7]], 'falsy_ltm_untouched': True, 'wm_attention_untouched': True}, 'gap_hits': [18, 18], 'error_hits': [18, 18], 'gaps': {'default_threshold_returns_all': 0, 'unlisted_keys_ignored': True, 'aliased_current_context': {'aliased': True, 'stale_vector': True}, 'empty_query': {'same_score_as_none': True, 'nonmatching_lowers': False}, 'specificity_side_effects': {'score': 1.0, 'encodings': 2, 'retrievals': 1, 'stored': 2, 'prior_retrieval_count': 1}, 'reinstate': {'unknown_none': True, 'unknown_keeps_context': True, 'known_same_object': True, 'vector_updated': True}, 'matched_features': ['mood', 'location', 'task'], 'cues': ['location=office', 'mood=focused'], 'similarity_edges': {'empty': 0.0, 'zero_vector': 0.0, 'orthogonal': 0.0, 'same': 1.0, 'length_mismatch': 0.447213595}, 'encode_defaults': {'dims': ['location', 'time', 'mood', 'task', 'social'], 'all_unknown_equal': True}, 'str_coerced_values': True, 'key_order_independent': True, 'failed_set_leaves_none': True, 'ltm_failure_after_append': {'stored': 1, 'encodings': 1}, 'cue_subset_is_enough': 1.0, 'query_hit_other_context_passes_default': [1, 0.5], 'query_miss_same_context_passes_default': [1, 0.65], 'bucket_collision': True}, 'errors': {'set_ctx_none': 'AttributeError', 'set_ctx_list': 'AttributeError', 'store_ctx_int': 'AttributeError', 'retrieve_ctx_str': 'AttributeError', 'encode_none': 'AttributeError', 'cues_none': 'AttributeError', 'retrieve_threshold_str_with_memory': 'TypeError', 'retrieve_threshold_none_with_memory': 'TypeError', 'store_no_args': 'TypeError', 'construct_extra': 'TypeError', 'similarity_str': 'TypeError', 'store_ltm_raises': 'RuntimeError', 'retrieve_threshold_str_empty': 'no-error', 'retrieve_query_int': 'no-error', 'reinstate_none': 'no-error', 'similarity_none': 'no-error', 'match_none': 'no-error', 'match_cue_out_of_range': 'IndexError'}}, 'limit': 'contadores, colaboradores, erros e gaps conforme o registrado', 'passed': False}",
+      "tail_lines": []
+    },
+    {
+      "mutation": "cm_stats_dimensions_dropped",
+      "event": "test_pre_registered_checks_match_the_frozen_fingerprint",
+      "case_id": "CM6",
+      "assertion_message": "False is not true : {'id': 'CM6', 'value': {'source_sha': '52c7af322224fdbf68f9881bad4133a76da0bec6deff3910d2b172b5d263e996', 'sha_module': '2ecbf97d02536f84cf670e478dc15cb3c9ed9c8319898b69e0170bddba90cfe1', 'sha_brain': '2ecbf97d02536f84cf670e478dc15cb3c9ed9c8319898b69e0170bddba90cfe1', 'identity': True, 'standalone': True, 'clock': 'time.time', 'source_golden': '79fe6842e3b7a9df8ff8d7295278d8ced691b3c035b5f87f68f0284b9125fd88', 'behavior_golden': 'c215335623a422155786ee093db2171800eb93314ff9adea8b27b871fb323e3d'}, 'limit': 'SHA de fonte e de comportamento pré-registrados; reexport idêntico', 'passed': False}",
+      "tail_lines": []
+    },
+    {
+      "mutation": "cm_stats_dimensions_dropped",
+      "event": "test_pre_registered_checks_match_the_frozen_fingerprint",
+      "case_id": "CM9",
+      "assertion_message": "False is not true : {'id': 'CM9', 'value': {'unaffected': 34, 'min_unaffected': 12, 'base_rows_sha_ok': True, 'diffs': [4, 11, 12, 20, 25, 26, 36, 39, 52, 58, 61, 64, 66, 67, 71, 76, 78, 81, 89, 91, 93, 94, 100, 111, 116]}, 'limit': 'linhas não afetadas iguais ao resumo congelado do código base (0 diferenças; ≥ 12 linhas)', 'passed': False}",
+      "tail_lines": []
+    },
+    {
+      "mutation": "cm_stats_dimensions_dropped",
+      "event": "test_pre_registered_checks_match_the_frozen_fingerprint",
+      "case_id": null,
+      "assertion_message": "'2ecbf97d02536f84cf670e478dc15cb3c9ed9c8319898b69e0170bddba90cfe1' != 'c215335623a422155786ee093db2171800eb93314ff9adea8b27b871fb323e3d'",
+      "tail_lines": [
+        "- 2ecbf97d02536f84cf670e478dc15cb3c9ed9c8319898b69e0170bddba90cfe1",
+        "+ c215335623a422155786ee093db2171800eb93314ff9adea8b27b871fb323e3d"
+      ]
+    },
+    {
+      "mutation": "cm_stats_dimensions_dropped",
+      "event": "test_cli_passes_and_exits_0",
+      "case_id": null,
+      "assertion_message": "Lists differ: ['CM1', 'CM5', 'CM6', 'CM9'] != []",
+      "tail_lines": [
+        "",
+        "First list contains 4 additional elements.",
+        "First extra element 0:",
+        "'CM1'",
+        "",
+        "- ['CM1', 'CM5', 'CM6', 'CM9']",
+        "+ []"
+      ]
+    },
+    {
+      "mutation": "cm_stats_dimensions_dropped",
+      "event": "test_cm9_guard_and_frozen_digests_fail_closed",
+      "case_id": null,
+      "assertion_message": "Lists differ: [4, 11, 12, 20, 25, 26, 36, 39, 52, 58, 61,[54 chars] 116] != [4]",
+      "tail_lines": [
+        "",
+        "First list contains 24 additional elements.",
+        "First extra element 1:",
+        "11",
+        "",
+        "+ [4]",
+        "- [4,",
+        "-  11,",
+        "-  12,",
+        "-  20,",
+        "-  25,",
+        "-  26,",
+        "-  36,",
+        "-  39,",
+        "-  52,",
+        "-  58,",
+        "-  61,",
+        "-  64,",
+        "-  66,",
+        "-  67,",
+        "-  71,",
+        "-  76,",
+        "-  78,",
+        "-  81,",
+        "-  89,",
+        "-  91,",
+        "-  93,",
+        "-  94,",
+        "-  100,",
+        "-  111,",
+        "-  116]"
+      ]
+    },
+    {
+      "mutation": "sn_stats_avg_floor_two",
+      "event": "test_pre_registered_checks_match_the_frozen_fingerprint",
+      "case_id": "SN5",
+      "assertion_message": "False != True : {'id': 'SN5', 'value': {'fresh_stats': {'total_concepts': 0, 'total_relations': 0, 'activations_performed': 0, 'activated_concepts': 0, 'avg_activation': 0.0}, 'defaults': {'activation_decay': 0.1, 'spread_factor': 0.7}, 'hits': {'counters': True, 'collaborators': True, 'case': True, 'spread': True, 'activation': False, 'inheritance': True, 'effects': True, 'cycles': True, 'errors': True}, 'counters': {'labels': ['A', 'a', 'B', 'C', 'Z'], 'rel_sources': ['A', 'A'], 'stats': {'total_concepts': 5, 'total_relations': 2, 'activations_performed': 2, 'activated_concepts': 2, 'avg_activation': 0.3}}, 'collaborators': {'kg_is': True, 'language_is': True, 'ran': True, 'source_reads': {'self.kg': 1, 'self.language': 1}}, 'case': {'labels': ['Cat', 'animal', 'Fur'], 'cat_all': ['animal', 'Fur'], 'cat_isa': ['animal'], 'animal': [], 'zzz': [], 'zzz_created': False}, 'spread': {'forward_1': {'A': 0.9, 'B': 0.6}, 'forward_3': {'A': 0.7, 'B': 0.9, 'C': 0.325}, 'reverse_1': {'A': 0.9, 'B': 0.6}, 'reverse_3': {'A': 0.7, 'B': 0.9, 'C': 0.325}, 'zero': {'A': 1.0}, 'negative': {'A': 1.0}, 'exact_threshold': {'A': 1.0}, 'source_at_threshold': {}, 'strength_5': {'A': 0.9, 'B': 0.9}, 'negative_after_spread': 0.0}, 'activation': {'negative': {'activation': -0.5, 'avg': -0.25, 'activated': 0}, 'nan': 1.0, 'big': 1.0, 'creates': True, 'str': {'error': 'TypeError', 'labels': ['V2'], 'performed': 0}}, 'inheritance': {'tweety': [['name', 't'], ['legs', 2], ['flies', True], ['alive', True]], 'verify': {'tweety_animal': True, 'case': True, 'reverse': False, 'q_same': True, 'q_other': False, 'labels_after_q': []}, 'query': {'legs2': ['Bird', 'Tweety'], 'alive': ['Animal', 'Bird', 'Tweety'], 'legs_flies_false': [], 'empty': ['Animal', 'Bird', 'Tweety'], 'flies': ['Bird', 'Tweety'], 'legs_float': ['Bird', 'Tweety'], 'alive_one': ['Animal', 'Bird', 'Tweety']}, 'multi_parent': [['color', 'red'], ['size', 1]], 'multi_parent_reversed': [['color', 'blue'], ['size', 1]]}, 'effects': {'ghost': {'inherited': {}, 'labels': ['Ghost']}, 'dup': {'q1': [0, 1], 'q2': []}, 'alias_nonempty': True, 'alias_empty': False, 'inherit_copy': {'new_dict': True, 'nested_shared': True}, 'strengths': ['5.0', '-2.0', 'nan']}, 'cycles': {'verify_absent': False, 'inherit': [], 'verify_b': True, 'verify_c': True, 'self_inherit': [], 'self_verify_absent': False, 'self_verify_self': True}, 'errors': {'add_concept_no_args': 'TypeError', 'add_relation_missing': 'TypeError', 'spread_str': 'TypeError', 'spread_float': 'TypeError', 'spread_none': 'TypeError', 'spread_str_strength': 'TypeError', 'construct_extra': 'TypeError', 'add_relation_int': 'AttributeError', 'get_related_int_populated': 'AttributeError', 'query_none_populated': 'AttributeError', 'verify_int': 'AttributeError', 'inherit_int_empty': 'AttributeError', 'find_after_none_label': 'AttributeError', 'get_related_int_empty': 'no-error', 'query_none_empty': 'no-error', 'add_concept_none': 'no-error', 'add_relation_int_partial': {'concepts': 1, 'relations': 0}}}, 'limit': 'contadores, colaboradores, valores exatos, erros e gaps conforme o registrado', 'passed': False}",
+      "tail_lines": []
+    },
+    {
+      "mutation": "sn_stats_avg_floor_two",
+      "event": "test_pre_registered_checks_match_the_frozen_fingerprint",
+      "case_id": "SN6",
+      "assertion_message": "False != True : {'id': 'SN6', 'value': {'source_sha': '39846793fa100b0ebd2b5bb0582a203316eee9f9ce33cef223bdc8ddb32caf6b', 'sha_module': '1ae6157597482461ff1f2a8b06d71577f3648d07832de3c698c31463797e8aae', 'sha_brain': '1ae6157597482461ff1f2a8b06d71577f3648d07832de3c698c31463797e8aae', 'identity': True, 'standalone': True, 'clock': 'time.time', 'source_golden': 'c0c0465ed64340f818224c1ca961ff5db63e8382a3fb29b81008db87ab0474e8', 'behavior_golden': '9e98782252e9b7eab5c57060fb7fb7c21bca50c33448c1efa47dfa8319a5ba02'}, 'limit': 'SHA de fonte e de comportamento pré-registrados; reexport idêntico', 'passed': False}",
+      "tail_lines": []
+    },
+    {
+      "mutation": "sn_stats_avg_floor_two",
+      "event": "test_pre_registered_checks_match_the_frozen_fingerprint",
+      "case_id": null,
+      "assertion_message": "'1ae6157597482461ff1f2a8b06d71577f3648d07832de3c698c31463797e8aae' != '9e98782252e9b7eab5c57060fb7fb7c21bca50c33448c1efa47dfa8319a5ba02'",
+      "tail_lines": [
+        "- 1ae6157597482461ff1f2a8b06d71577f3648d07832de3c698c31463797e8aae",
+        "+ 9e98782252e9b7eab5c57060fb7fb7c21bca50c33448c1efa47dfa8319a5ba02"
+      ]
+    },
+    {
+      "mutation": "sn_stats_avg_floor_two",
+      "event": "test_cli_reports_no_failure_and_exits_0",
+      "case_id": null,
+      "assertion_message": "Items in the first set but not the second:",
+      "tail_lines": [
+        "'SN5'",
+        "'SN6'"
+      ]
+    },
+    {
+      "mutation": "sn_stats_avg_only_active",
+      "event": "test_pre_registered_checks_match_the_frozen_fingerprint",
+      "case_id": "SN1",
+      "assertion_message": "False != True : {'id': 'SN1', 'value': {'reference_matches': 110, 'count': 120, 'mutated_inputs': 0, 'meta_bad': 0, 'richness': {'isa_rows': 57, 'verify_true_nonself': 179, 'verify_false': 354, 'inherit_nonempty': 138, 'inherit_from_ancestor': 31, 'related_nonempty': 98, 'spread_multi': 43, 'query_nonempty': 102, 'duplicate_label_rows': 95, 'clipped_rows': 46}, 'richness_bad': []}, 'limit': '120/120 iguais à referência independente; 0 entradas alteradas; ids e relógio válidos', 'passed': False}",
+      "tail_lines": []
+    },
+    {
+      "mutation": "sn_stats_avg_only_active",
+      "event": "test_pre_registered_checks_match_the_frozen_fingerprint",
+      "case_id": "SN5",
+      "assertion_message": "False != True : {'id': 'SN5', 'value': {'fresh_stats': {'total_concepts': 0, 'total_relations': 0, 'activations_performed': 0, 'activated_concepts': 0, 'avg_activation': 0.0}, 'defaults': {'activation_decay': 0.1, 'spread_factor': 0.7}, 'hits': {'counters': True, 'collaborators': True, 'case': True, 'spread': True, 'activation': False, 'inheritance': True, 'effects': True, 'cycles': True, 'errors': True}, 'counters': {'labels': ['A', 'a', 'B', 'C', 'Z'], 'rel_sources': ['A', 'A'], 'stats': {'total_concepts': 5, 'total_relations': 2, 'activations_performed': 2, 'activated_concepts': 2, 'avg_activation': 0.3}}, 'collaborators': {'kg_is': True, 'language_is': True, 'ran': True, 'source_reads': {'self.kg': 1, 'self.language': 1}}, 'case': {'labels': ['Cat', 'animal', 'Fur'], 'cat_all': ['animal', 'Fur'], 'cat_isa': ['animal'], 'animal': [], 'zzz': [], 'zzz_created': False}, 'spread': {'forward_1': {'A': 0.9, 'B': 0.6}, 'forward_3': {'A': 0.7, 'B': 0.9, 'C': 0.325}, 'reverse_1': {'A': 0.9, 'B': 0.6}, 'reverse_3': {'A': 0.7, 'B': 0.9, 'C': 0.325}, 'zero': {'A': 1.0}, 'negative': {'A': 1.0}, 'exact_threshold': {'A': 1.0}, 'source_at_threshold': {}, 'strength_5': {'A': 0.9, 'B': 0.9}, 'negative_after_spread': 0.0}, 'activation': {'negative': {'activation': -0.5, 'avg': 0.0, 'activated': 0}, 'nan': 1.0, 'big': 1.0, 'creates': True, 'str': {'error': 'TypeError', 'labels': ['V2'], 'performed': 0}}, 'inheritance': {'tweety': [['name', 't'], ['legs', 2], ['flies', True], ['alive', True]], 'verify': {'tweety_animal': True, 'case': True, 'reverse': False, 'q_same': True, 'q_other': False, 'labels_after_q': []}, 'query': {'legs2': ['Bird', 'Tweety'], 'alive': ['Animal', 'Bird', 'Tweety'], 'legs_flies_false': [], 'empty': ['Animal', 'Bird', 'Tweety'], 'flies': ['Bird', 'Tweety'], 'legs_float': ['Bird', 'Tweety'], 'alive_one': ['Animal', 'Bird', 'Tweety']}, 'multi_parent': [['color', 'red'], ['size', 1]], 'multi_parent_reversed': [['color', 'blue'], ['size', 1]]}, 'effects': {'ghost': {'inherited': {}, 'labels': ['Ghost']}, 'dup': {'q1': [0, 1], 'q2': []}, 'alias_nonempty': True, 'alias_empty': False, 'inherit_copy': {'new_dict': True, 'nested_shared': True}, 'strengths': ['5.0', '-2.0', 'nan']}, 'cycles': {'verify_absent': False, 'inherit': [], 'verify_b': True, 'verify_c': True, 'self_inherit': [], 'self_verify_absent': False, 'self_verify_self': True}, 'errors': {'add_concept_no_args': 'TypeError', 'add_relation_missing': 'TypeError', 'spread_str': 'TypeError', 'spread_float': 'TypeError', 'spread_none': 'TypeError', 'spread_str_strength': 'TypeError', 'construct_extra': 'TypeError', 'add_relation_int': 'AttributeError', 'get_related_int_populated': 'AttributeError', 'query_none_populated': 'AttributeError', 'verify_int': 'AttributeError', 'inherit_int_empty': 'AttributeError', 'find_after_none_label': 'AttributeError', 'get_related_int_empty': 'no-error', 'query_none_empty': 'no-error', 'add_concept_none': 'no-error', 'add_relation_int_partial': {'concepts': 1, 'relations': 0}}}, 'limit': 'contadores, colaboradores, valores exatos, erros e gaps conforme o registrado', 'passed': False}",
+      "tail_lines": []
+    },
+    {
+      "mutation": "sn_stats_avg_only_active",
+      "event": "test_pre_registered_checks_match_the_frozen_fingerprint",
+      "case_id": "SN6",
+      "assertion_message": "False != True : {'id': 'SN6', 'value': {'source_sha': '802ec4a96ad452904d6fb1a4ef1886fa9b892d8223f6a6087337f5ea817a6e35', 'sha_module': '49f634a3ef8294debdedd52717c60a18395e42266089a5faebbbf9c14c508345', 'sha_brain': '49f634a3ef8294debdedd52717c60a18395e42266089a5faebbbf9c14c508345', 'identity': True, 'standalone': True, 'clock': 'time.time', 'source_golden': 'c0c0465ed64340f818224c1ca961ff5db63e8382a3fb29b81008db87ab0474e8', 'behavior_golden': '9e98782252e9b7eab5c57060fb7fb7c21bca50c33448c1efa47dfa8319a5ba02'}, 'limit': 'SHA de fonte e de comportamento pré-registrados; reexport idêntico', 'passed': False}",
+      "tail_lines": []
+    },
+    {
+      "mutation": "sn_stats_avg_only_active",
+      "event": "test_pre_registered_checks_match_the_frozen_fingerprint",
+      "case_id": null,
+      "assertion_message": "110 != 120",
+      "tail_lines": []
+    },
+    {
+      "mutation": "sn_stats_avg_only_active",
+      "event": "test_cli_reports_no_failure_and_exits_0",
+      "case_id": null,
+      "assertion_message": "Items in the first set but not the second:",
+      "tail_lines": [
+        "'SN1'",
+        "'SN6'",
+        "'SN5'"
+      ]
+    },
+    {
+      "mutation": "tr_stats_relations_zero",
+      "event": "test_pre_registered_checks_match_the_frozen_fingerprint",
+      "case_id": "TR1",
+      "assertion_message": "False is not true : {'id': 'TR1', 'value': {'instances': 120, 'reference_matches': 20, 'mutated_inputs': 0}, 'limit': '120/120 instâncias iguais à referência independente; 0 entradas alteradas', 'passed': False}",
+      "tail_lines": []
+    },
+    {
+      "mutation": "tr_stats_relations_zero",
+      "event": "test_pre_registered_checks_match_the_frozen_fingerprint",
+      "case_id": "TR4",
+      "assertion_message": "False is not true : {'id': 'TR4', 'value': {'sections': {'fresh': True, 'counters': False, 'collaborators': True, 'relations': True, 'sequence': True, 'duration': True, 'window': True, 'predict': True, 'errors': True, 'state': True}}, 'limit': 'contadores, colaboradores, erros e gaps conforme o registrado', 'passed': False}",
+      "tail_lines": []
+    },
+    {
+      "mutation": "tr_stats_relations_zero",
+      "event": "test_pre_registered_checks_match_the_frozen_fingerprint",
+      "case_id": "TR6",
+      "assertion_message": "False is not true : {'id': 'TR6', 'value': {'source_sha': '8b24b35b04211b6bb97fc917cafaca6383cbe0464cd8189d22c00f4deda55a3f', 'sha_module': '381e2292d74fd4cd85457c928b9bb98c76bd8ada4cfc567bcc32f1aece6ff64c', 'sha_brain': '381e2292d74fd4cd85457c928b9bb98c76bd8ada4cfc567bcc32f1aece6ff64c', 'identity': True, 'standalone': True, 'clock': ['time.time', 'uuid.uuid4'], 'source_golden': '98ebbd9a8e46a591a6336d7a8e22d0dae4958290a5c4ac9286520610dfa4f866', 'behavior_golden': '9aa6a0c7d499ad46277f9319081b62ff06acfc7a4d0823fc0efa865b82fd25c4'}, 'limit': 'SHA de fonte e de comportamento pré-registrados; reexport idêntico', 'passed': False}",
+      "tail_lines": []
+    },
+    {
+      "mutation": "tr_stats_relations_zero",
+      "event": "test_pre_registered_checks_match_the_frozen_fingerprint",
+      "case_id": null,
+      "assertion_message": "20 != 120",
+      "tail_lines": []
+    },
+    {
+      "mutation": "tr_stats_relations_zero",
+      "event": "test_cli_passes_and_exits_0",
+      "case_id": null,
+      "assertion_message": "Lists differ: ['TR1', 'TR4', 'TR6'] != []",
+      "tail_lines": [
+        "",
+        "First list contains 3 additional elements.",
+        "First extra element 0:",
+        "'TR1'",
+        "",
+        "- ['TR1', 'TR4', 'TR6']",
+        "+ []"
+      ]
+    },
+    {
+      "mutation": "tr_stats_relations_zero",
+      "event": "test_wrong_golden_fails_tr6_and_exits_1",
+      "case_id": null,
+      "assertion_message": "False is not true",
+      "tail_lines": []
+    }
+  ]
+}
