@@ -5102,10 +5102,23 @@ def contextual_memory_source_text(src: str) -> str:
     return src[line_start:end]
 
 
+def _fingerprint_source_text(src: str, marker: str, end_marker: str) -> str:
+    idx = src.index(marker)
+    line_start = src.rfind("\n", 0, idx - 1) + 1
+    end = src.find(end_marker, idx)
+    if end == -1:
+        end = len(src)
+    else:
+        end += len(end_marker)
+    return src[line_start:end]
+
+
 def _contextual_memory_source_sha(path="core/cognitivo/contextual_memory.py") -> str:
     import hashlib
+
     text = (ROOT / path).read_text(encoding="utf-8")
-    return hashlib.sha256(contextual_memory_source_text(text).encode()).hexdigest()
+    source = _fingerprint_source_text(text, _CM_MARKER, _CM_END)
+    return hashlib.sha256(source.encode()).hexdigest()
 
 
 def _contextual_memory_standalone() -> bool:
@@ -7017,8 +7030,10 @@ def semantic_networks_source_text(src: str) -> str:
 
 def _semantic_networks_source_sha(path="core/cognitivo/semantic_networks.py") -> str:
     import hashlib
+
     text = (ROOT / path).read_text(encoding="utf-8")
-    return hashlib.sha256(semantic_networks_source_text(text).encode()).hexdigest()
+    source = _fingerprint_source_text(text, _SN_MARKER, _SN_END)
+    return hashlib.sha256(source.encode()).hexdigest()
 
 
 def _semantic_networks_standalone() -> bool:
@@ -7628,8 +7643,10 @@ def temporal_reasoning_source_text(src: str) -> str:
 
 def _temporal_reasoning_source_sha(path="core/cognitivo/temporal_reasoning.py") -> str:
     import hashlib
+
     text = (ROOT / path).read_text(encoding="utf-8")
-    return hashlib.sha256(temporal_reasoning_source_text(text).encode()).hexdigest()
+    source = _fingerprint_source_text(text, _TR_MARKER, _TR_END)
+    return hashlib.sha256(source.encode()).hexdigest()
 
 
 def _temporal_reasoning_standalone() -> bool:
