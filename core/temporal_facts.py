@@ -356,6 +356,8 @@ class TemporalFactStore:
 
     # ── snapshot encadeado ───────────────────────────────────────────────
     def export_snapshot(self, as_json: bool = False) -> Union[Dict[str, Any], str]:
+        if type(as_json) is not bool:
+            raise TypeError("as_json deve ser bool")
         with self._lock:
             snap = {"schema": SCHEMA, "functional_predicates": sorted(self._functional),
                     "head": self._head, "events": copy.deepcopy(self._events)}
