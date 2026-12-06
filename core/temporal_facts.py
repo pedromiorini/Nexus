@@ -20,6 +20,7 @@ import copy
 import hashlib
 import json
 import math
+import sqlite3
 import threading
 import time
 from contextlib import contextmanager
@@ -28,6 +29,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple, Union
 
 SCHEMA = "nexus.temporal_facts.v1"
 GENESIS = "0" * 64
+_SQLITE_SCHEMA = "nexus.temporal_facts.sqlite.v1"
 _MAX_METADATA_DEPTH = 128
 _FACT_KEYS = frozenset({"fact_id", "subject", "predicate", "object", "valid_from", "valid_to",
                         "recorded_at", "confidence", "source", "superseded_by", "metadata"})
@@ -163,7 +165,8 @@ def _check_metadata_depth(value: Any, depth: int = 0) -> None:
 
 class TemporalFactStore:
     def __init__(self, *, functional_predicates: Iterable[str] = (),
-                 clock: Callable[[], float] = time.time) -> None:
+                 clock: Callable[[], float] = time.time,
+                 db_path: Optional[str] = None) -> None:
         self._functional = frozenset(functional_predicates)
         self._clock = clock
         self._lock = threading.RLock()
@@ -173,6 +176,115 @@ class TemporalFactStore:
         self._head = GENESIS
         self._seq = 0
         self._last_recorded = -math.inf
+        self._db_path = db_path
+        self._conn: Optional[sqlite3.Connection] = None
+        self._db_lock = threading.RLock()
+        if db_path is not None:
+            self._conn = sqlite3.connect(db_path, check_same_thread=False)
+            try:
+                self._conn.execute("PRAGMA busy_timeout = 5000")
+                self._create_sqlite_schema()
+                with self._db_lock:
+                    self._conn.execute("BEGIN IMMEDIATE")
+                    try:
+                        functional_json = json.dumps(
+                            sorted(self._functional), sort_keys=True, allow_nan=False,
+                            separators=(",", ":"))
+                        self._conn.execute(
+                            "INSERT OR IGNORE INTO temporal_fact_state "
+                            "(singleton, store_schema, functional_predicates, expected_head) "
+                            "VALUES (1, ?, ?, ?)",
+                            (_SQLITE_SCHEMA, functional_json, GENESIS),
+                        )
+                        self._reload_sqlite_state()
+                        self._conn.commit()
+                    except BaseException:
+                        self._conn.rollback()
+                        raise
+            except BaseException:
+                self._conn.close()
+                self._conn = None
+                raise
+
+    def _create_sqlite_schema(self) -> None:
+        if self._conn is None:
+            raise sqlite3.ProgrammingError("conexão SQLite temporal fechada")
+        self._conn.executescript("""
+            CREATE TABLE IF NOT EXISTS temporal_fact_events (
+                seq INTEGER PRIMARY KEY,
+                kind TEXT NOT NULL,
+                previous_hash TEXT NOT NULL,
+                content_hash TEXT NOT NULL,
+                event_json TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS temporal_fact_state (
+                singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+                store_schema TEXT NOT NULL,
+                functional_predicates TEXT NOT NULL,
+                expected_head TEXT NOT NULL
+            );
+            CREATE TRIGGER IF NOT EXISTS temporal_fact_events_no_update
+            BEFORE UPDATE ON temporal_fact_events
+            BEGIN
+                SELECT RAISE(ABORT, 'temporal_fact_events is append-only');
+            END;
+            CREATE TRIGGER IF NOT EXISTS temporal_fact_events_no_delete
+            BEFORE DELETE ON temporal_fact_events
+            BEGIN
+                SELECT RAISE(ABORT, 'temporal_fact_events is append-only');
+            END;
+        """)
+
+    def _reload_sqlite_state(self) -> None:
+        if self._conn is None:
+            raise sqlite3.ProgrammingError("conexão SQLite temporal fechada")
+        state = self._conn.execute(
+            "SELECT store_schema, functional_predicates, expected_head "
+            "FROM temporal_fact_state WHERE singleton = 1"
+        ).fetchone()
+        if state is None:
+            raise ValueError("estado SQLite temporal ausente")
+        store_schema, functional_json, expected_head = state
+        if store_schema != _SQLITE_SCHEMA:
+            raise ValueError("schema SQLite temporal incompatível")
+        try:
+            stored_functional = json.loads(functional_json, parse_constant=_reject_constant)
+        except (TypeError, ValueError, RecursionError) as exc:
+            raise ValueError("functional_predicates SQLite inválido") from exc
+        if stored_functional != sorted(self._functional):
+            raise ValueError("functional_predicates divergem do banco SQLite temporal")
+
+        rows = self._conn.execute(
+            "SELECT seq, kind, previous_hash, content_hash, event_json "
+            "FROM temporal_fact_events ORDER BY seq ASC"
+        ).fetchall()
+        events: List[Dict[str, Any]] = []
+        for expected_seq, row in enumerate(rows, 1):
+            seq, kind, previous_hash, content_hash, event_json = row
+            try:
+                event = json.loads(event_json, parse_constant=_reject_constant)
+            except (TypeError, ValueError, RecursionError) as exc:
+                raise ValueError(f"evento SQLite temporal {expected_seq} inválido") from exc
+            if (not isinstance(event, dict) or seq != expected_seq
+                    or event.get("seq") != seq or event.get("kind") != kind
+                    or event.get("prev") != previous_hash
+                    or event.get("hash") != content_hash):
+                raise ValueError(f"linha SQLite temporal {expected_seq} inconsistente")
+            events.append(event)
+
+        snapshot = {"schema": SCHEMA, "functional_predicates": stored_functional,
+                    "head": expected_head, "events": events}
+        try:
+            restored = type(self).from_snapshot(
+                snapshot, clock=self._clock, expected_head=expected_head)
+        except (TypeError, ValueError, RecursionError) as exc:
+            raise ValueError(f"cadeia SQLite temporal inválida: {exc}") from exc
+        self._facts = restored._facts
+        self._index = restored._index
+        self._events = restored._events
+        self._head = restored._head
+        self._seq = restored._seq
+        self._last_recorded = restored._last_recorded
 
     @staticmethod
     def _covers(fact: TemporalFact, t: float) -> bool:
@@ -191,17 +303,51 @@ class TemporalFactStore:
         O(fatos + índice) por escrita; fatos são substituídos, nunca editados aqui.
         A reversão não chama replay/deepcopy, que podem ter causado a falha original.
         """
-        mark = (len(self._events), self._head, self._seq, self._last_recorded)
-        facts = self._facts.copy()
-        index = {key: list(ids) for key, ids in self._index.items()}
+        checkpoint = self._state_checkpoint()
         try:
             yield
         except BaseException:
-            count, head, seq, last_recorded = mark
-            del self._events[count:]
-            self._head, self._seq, self._last_recorded = head, seq, last_recorded
-            self._facts, self._index = facts, index
+            self._restore_checkpoint(checkpoint)
             raise
+
+    def _state_checkpoint(self):
+        return (len(self._events), self._head, self._seq, self._last_recorded,
+                self._facts.copy(), {key: list(ids) for key, ids in self._index.items()})
+
+    def _restore_checkpoint(self, checkpoint) -> None:
+        count, head, seq, last_recorded, facts, index = checkpoint
+        del self._events[count:]
+        self._head, self._seq, self._last_recorded = head, seq, last_recorded
+        self._facts, self._index = facts, index
+
+    @contextmanager
+    def _write_transaction(self):
+        if self._db_path is None:
+            with self._transaction():
+                yield
+            return
+        if self._conn is None:
+            raise sqlite3.ProgrammingError("conexão SQLite temporal fechada")
+        with self._db_lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                self._reload_sqlite_state()
+                checkpoint = self._state_checkpoint()
+                try:
+                    yield
+                    self._conn.execute(
+                        "UPDATE temporal_fact_state SET expected_head = ? WHERE singleton = 1",
+                        (self._head,),
+                    )
+                    self._conn.commit()
+                except BaseException:
+                    self._conn.rollback()
+                    self._restore_checkpoint(checkpoint)
+                    raise
+            except BaseException:
+                if self._conn.in_transaction:
+                    self._conn.rollback()
+                raise
 
     # ── log → projeção ───────────────────────────────────────────────────
     def _apply(self, event: Dict[str, Any]) -> None:
@@ -227,6 +373,15 @@ class TemporalFactStore:
         event["prev"] = self._head
         event["hash"] = _digest(event)
         stored = copy.deepcopy(event)  # pode falhar: antes de qualquer mutação do log
+        if self._conn is not None:
+            event_json = json.dumps(stored, sort_keys=True, allow_nan=False,
+                                    separators=(",", ":"))
+            self._conn.execute(
+                "INSERT INTO temporal_fact_events "
+                "(seq, kind, previous_hash, content_hash, event_json) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (stored["seq"], stored["kind"], stored["prev"], stored["hash"], event_json),
+            )
         self._events.append(stored)
         self._head = event["hash"]
         self._apply(event)
@@ -258,7 +413,7 @@ class TemporalFactStore:
         except RecursionError as exc:
             raise ValueError("metadata excede a profundidade suportada") from exc
         requested_valid_from = None if valid_from is None else _number(valid_from, "valid_from")
-        with self._lock, self._transaction():
+        with self._lock, self._write_transaction():
             now = self._now()
             vf = now if requested_valid_from is None else requested_valid_from
             same = self._versions(subject, predicate)
@@ -297,7 +452,7 @@ class TemporalFactStore:
         if obj is not None:
             _text(obj, "object")
         requested_valid_to = None if valid_to is None else _number(valid_to, "valid_to")
-        with self._lock, self._transaction():
+        with self._lock, self._write_transaction():
             now = self._now()
             vt = now if requested_valid_to is None else requested_valid_to
             closed: List[TemporalFact] = []
@@ -334,6 +489,38 @@ class TemporalFactStore:
     def head_hash(self) -> str:
         with self._lock:
             return self._head
+
+    def refresh(self) -> None:
+        """Recarrega e valida eventos persistidos desde a última leitura."""
+        if self._db_path is None:
+            raise RuntimeError("refresh requer um TemporalFactStore persistente")
+        with self._lock, self._db_lock:
+            if self._conn is None:
+                raise sqlite3.ProgrammingError("conexão SQLite temporal fechada")
+            self._conn.execute("BEGIN")
+            checkpoint = self._state_checkpoint()
+            try:
+                self._reload_sqlite_state()
+                self._conn.commit()
+            except BaseException:
+                self._conn.rollback()
+                self._restore_checkpoint(checkpoint)
+                raise
+
+    def close(self) -> None:
+        """Fecha a conexão persistente; leituras da projeção carregada seguem disponíveis."""
+        if self._db_path is None:
+            return
+        with self._lock, self._db_lock:
+            if self._conn is not None:
+                self._conn.close()
+                self._conn = None
+
+    def __enter__(self) -> "TemporalFactStore":
+        return self
+
+    def __exit__(self, exc_type, exc, traceback) -> None:
+        self.close()
 
     def check_invariants(self) -> List[str]:
         """Violações de consistência: janelas invertidas ou sobrepostas em predicados funcionais."""
