@@ -1,4 +1,10 @@
 # Claims (leases): vivem só no branch do PR aberto; o último commit do PR remove o claim antes do merge (§9C.3, v3.4.2).
 # Dois claims ativos não podem cobrir o mesmo arquivo. Prazo máximo recomendado: 72 h.
 schema_version: 1
-claims: []
+claims:
+  - agente: grok-bot
+    tarefa: "três casos de replay da saída do claim no head 9234988 da #244"
+    arquivos:
+      - tools/agente/replay/casos.tsv
+      - docs/agentes/CLAIM_SAIDA_CASOS_244_PRE_REGISTRO_2026-12-06.md
+    expira_em: "2026-12-08T18:00:00+00:00"
