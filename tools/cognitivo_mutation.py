@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT))
 from tools.targeted_mutation import COPY_IGNORE, Mutation, run_tests  # noqa: E402
 
 REPORT = ROOT / "cognitivo_mutation_report.json"
+OUTPUT_TRANSCRIPT_MAX_BYTES = 16_384
 EPISODIC = "core/cognitivo/episodic_memory.py"
 EXTRACTION = ("test_episodic_memory_extraction_contract.py",)
 LIMITS = ("test_episodic_memory_search_limits_contract.py", "test_episodic_memory_extraction_contract.py")
@@ -3859,6 +3860,60 @@ def _classify_test_result(
     return "inconclusive"
 
 
+def _utf8_prefix(text: str, max_bytes: int) -> str:
+    end = 0
+    used = 0
+    for character in text:
+        width = len(character.encode("utf-8"))
+        if used + width > max_bytes:
+            break
+        used += width
+        end += 1
+    return text[:end]
+
+
+def _utf8_suffix(text: str, max_bytes: int) -> str:
+    start = len(text)
+    used = 0
+    for character in reversed(text):
+        width = len(character.encode("utf-8"))
+        if used + width > max_bytes:
+            break
+        used += width
+        start -= 1
+    return text[start:]
+
+
+def _capture_output_transcript(output: str) -> dict:
+    """Capture output within a byte limit and identify any omitted evidence."""
+    encoded = output.encode("utf-8")
+    capture = {
+        "sha256": hashlib.sha256(encoded).hexdigest(),
+        "utf8_bytes": len(encoded),
+        "truncated": False,
+        "complete": True,
+    }
+    if len(encoded) <= OUTPUT_TRANSCRIPT_MAX_BYTES:
+        capture["text"] = output
+        return capture
+
+    marker_template = "\n...[TRUNCATED: {omitted} UTF-8 bytes omitted; SHA-256 in metadata]...\n"
+    marker_reserve = len(marker_template.format(omitted=len(encoded)).encode("utf-8"))
+    side_budget = (OUTPUT_TRANSCRIPT_MAX_BYTES - marker_reserve) // 2
+    prefix = _utf8_prefix(output, side_budget)
+    suffix = _utf8_suffix(output, side_budget)
+    omitted_bytes = len(encoded) - len(prefix.encode("utf-8")) - len(suffix.encode("utf-8"))
+    marker = marker_template.format(omitted=omitted_bytes)
+    capture.update(
+        {
+            "text": prefix + marker + suffix,
+            "truncated": True,
+            "complete": False,
+        }
+    )
+    return capture
+
+
 def evaluate_mutation(workdir: Path, m: Mutation) -> dict:
     """Aplica o mutante na cópia `workdir`, roda seus testes e restaura o arquivo."""
     target = workdir / m.target
@@ -3872,14 +3927,16 @@ def evaluate_mutation(workdir: Path, m: Mutation) -> dict:
         code, output = run_tests(workdir, m.tests, full_output=True)
     finally:
         target.write_text(original, encoding="utf-8")
+    status = _classify_test_result(code, output, m.name, m.tests)
     return {
         "name": m.name,
         "target": m.target,
         "tests": list(m.tests),
-        "status": _classify_test_result(code, output, m.name, m.tests),
+        "status": status,
         "exit_code": code,
         "duration_seconds": round(time.time() - started, 3),
         "output_tail": output[-3000:],
+        "output_transcript": _capture_output_transcript(output),
     }
 
 

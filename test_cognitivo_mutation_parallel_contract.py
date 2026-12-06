@@ -152,7 +152,7 @@ class EquivalenceAcrossJobs(unittest.TestCase):
         self.assertEqual(data["tool"], "nexus-cognitivo-mutation")
         for result in data["mutations"]:
             self.assertEqual(
-                set(result), {"name", "target", "tests", "status", "exit_code", "duration_seconds", "output_tail"}
+                set(result), {"name", "target", "tests", "status", "exit_code", "duration_seconds", "output_tail", "output_transcript"}
             )
 
     def test_not_applied_results_remain_available_from_mutation_executor(self):
