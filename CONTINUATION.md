@@ -7,6 +7,39 @@ tests: CURRENT_TESTS
 bandit_low: 139
 -->
 
+## Rodada — as_json e replace só aceitam bool exato — 2026-12-05
+
+- **Base:** `d967ed4180d0a92b3e60c2014ae3cdc42926901f` (`origin/main`, conferido com `git rev-parse origin/main` depois de `git fetch origin main`). Branch `cursor/snapshot-flag-bool-305a`. Agent-Id: `grok-bot`.
+- **Bloco `NEXUS-CURRENT-STATE`:** não reescrito. Continua `commit: HEAD`, `ci_run: CURRENT_RUN`, `tests: CURRENT_TESTS`, `bandit_low: 139`. `NEXUS_EVIDENCE.md`, `NEXUS_KNOWLEDGE.md` e `SECURITY_TRIAGE.md` não foram editados. `reality_audit.py` saiu 0 e `git diff --exit-code` de `AUDIT_REALITY_REPORT.md` e `audit_reality.json` ficou vazio. O núcleo continua 23011 linhas, 210 classes, 690 funções; os 20 módulos extraídos continuam 7453 linhas. `core/deferred_task_queue.py` não entra nessa soma.
+- **Claim:** neste branch, `docs/agentes/CLAIMS.yaml`, agente `grok-bot`, `expira_em: 2026-12-08T06:00:00+00:00`. Arquivos: `core/deferred_task_queue.py`, `test_deferred_snapshot_flag_contract.py`, `CONTINUATION.md`. `PY=/tmp/nexus-ci/bin/python bash tools/agente/claims_contrato.sh .` saiu 0: `OK: 1 claim(s) ativo(s), nenhum contrato de lista vazia`. O claim permanece neste rascunho. A remoção do §9C.3 é o último commit antes de um merge; esta rodada não mescla.
+- **PRs abertas:** `#243` (rascunho, Agent-Id `axis`; `tools/cognitivo_mutation.py`, `tools/targeted_mutation.py`, `test_ci_gate_shard_contract.py`, `test_cognitivo_mutation_classification_contract.py`, `test_cognitivo_mutation_parallel_contract.py`, `test_episodic_b2b_open_current_contract.py`, `test_targeted_mutation_full_output_contract.py` e três pré-registros em `docs/cognitivo/*2026-12-04.md`) e `#242` (Dependabot, `requirements-dev.txt`). O `CLAIMS.yaml` dos dois heads continua `claims: []`. Nenhum arquivo delas entrou neste diff. PRs `#38–#50/#60` e `core/constitutional_brain.py` não foram editados.
+- **Tensão:** a §8.5 pede mutante novo quando o contrato cobre lógica nova. A §11.2 e o pedido desta rodada proíbem editar `tools/targeted_mutation.py` enquanto a `#243` o altera. O catálogo existente foi reexecutado sem mutante novo. A regressão desta guarda fica no contrato independente.
+- **Fora deste diff:** workflows, lock, `requirements-dev.txt`, `tools/targeted_mutation.py`, `tools/cognitivo_mutation.py` e os `test_*.py` já pinados pelo N9. O contrato novo é `test_deferred_snapshot_flag_contract.py`. `temporal_facts.export_snapshot` tem o mesmo furo em `as_json` e ficou de fora.
+
+### Fenômeno e hipóteses
+
+Em `d967ed4`, `export_snapshot` e `restore_snapshot` tratam o flag pela verdade Python. Sonda local, produção ainda a da base: `True` devolve string JSON e `replace=True` deixa só `"new"` com `replaced is True`. `False` devolve dict e `replace=False` deixa `["new", "old"]` com `replaced is False`. `1`, `1.0`, `"false"`, `"true"`, NaN e ±infinito serializam e substituem a fila; `"false"` apaga `"old"`. `0`, `0.0`, `""` e `None` devolvem dict e mesclam. `replace=1` devolve `replaced=1` (int). `restore_snapshot("not-json", replace=1)` é `ValueError` de JSON. Com tarefa em voo, `replace="false"` é `ValueError` de substituição e a tarefa continua em voo.
+
+RED, produção ainda a de `d967ed4`: `PYTHONPATH=. NEXUS_AUDIT_DB=/tmp/nexus_audit_red.sqlite3 LC_ALL=C /tmp/nexus-ci/bin/python -m unittest -v test_deferred_snapshot_flag_contract.py` saiu 1. 8 testes, 43 falhas, 2 erros, 1,014 s. As 43 falhas são `TypeError not raised`. Os 2 erros são `ValueError` no lugar de `TypeError`: JSON inválido com `replace=1`, e `replace="false"` com tarefa em voo. Controles que passaram: `True`/`False` e o default; JSON inválido com `replace=False`; `replace=True` com tarefa em voo continua `ValueError` sem mudar a fila. Uma primeira carga do arquivo de teste, antes desta medição, morreu em `TypeError: type 'bool' is not an acceptable base type` ao declarar subclasse de `bool`. O caso saiu do contrato. CPython 3.12.3 não aceita essa subclasse.
+
+- **H1.** Não-bool já levantava `TypeError`. Falsificada: as 43 falhas são `TypeError not raised`.
+- **H2.** Não-bool verdadeiro significa JSON ou substituição. Não adotada: a string `"false"` é verdadeira e apaga a fila.
+- **H3.** Não-bool falso significa dict ou mescla. Falsificada na sonda: `0`, `0.0`, `""` e `None` devolvem dict e mesclam, e o retorno ecoa o valor.
+- **H4.** `True`, `False`, o default e JSON inválido com bool exato preservam o caminho já medido. Sobreviveu nos controles, antes e depois.
+- **H5.** Checar o flag depois de decodificar bastaria. Descartada: `replace=1` com payload ilegível já era `ValueError` de JSON, e `replace="false"` com tarefa em voo já era a recusa de substituição. A checagem ficou antes do lock em `export_snapshot` e antes de `_decode_snapshot` em `restore_snapshot`.
+
+GREEN no mesmo contrato: 8 testes, 0,035 s, saída 0. Junto dos contratos e testes da fila (`test_deferred_enqueue_boundary_contract.py`, `test_deferred_enqueue_context_contract.py`, `test_deferred_pressure_flag_contract.py`, `test_deferred_requeue_reason_contract.py`, `test_deferred_task_queue.py`, `test_deferred_task_snapshot.py`, `test_deferred_task_properties.py`): 73 testes, 0,243 s, saída 0. O catálogo `tools/targeted_mutation.py` não foi editado. Reexecução: `declared 94, applicable 94, killed 94, survived 0, not_applied 0`, score 100, saída 0. Os dois mutantes que removeriam estas guardas não existem nesse arquivo.
+
+### Gates neste ambiente
+
+Python 3.12.3 em `/tmp/nexus-ci` (`pip install --require-hashes -r requirements-ci.lock`). Não há `python3.11` neste ambiente; o CI usa 3.11. Ruff 0.17.6, Bandit 1.9.4, Coverage 7.17.5, Hypothesis 6.170.17. `PYTHONPATH=.`. `NEXUS_AUDIT_DB` fora do repo. `LC_ALL=C`.
+
+- Ruff e `compileall` dos caminhos do workflow: saída 0. `git diff --check`: saída 0.
+- Suíte `coverage run --branch -m unittest discover -p 'test_*.py'`: 1786 testes, 182,544 s, saída 0, `OK (expected failures=5)`. Demo `coverage run --append --branch core/constitutional_brain.py` com `NEXUS_INTEGRATED_SUMMARY=/tmp/integrated.json`: saída 0. O resumo tem `result` passed, `skipped` `['0']`, `duplicates` `[]`, `missing` `[]`, `unexpected` `[]`, `conflicting` `[]`. O banner do demo não é evidência de capacidade. Pisos: total 84%, fila 97%, VRAM 95%, temporal 94%, Vita 81%, núcleo 73%, `core/cognitivo/*` 98%. Todos os `--fail-under` saíram 0. As linhas sem cobertura da fila são 74, 161, 173, 243, 291 e 352–353. Em `d967ed4` as três últimas eram 239, 287 e 348–349; o deslocamento é das quatro linhas novas. As guardas novas não estão nessa lista.
+- Bandit na worktree `/tmp/nexus-main` de `d967ed4`, comando `bandit -r core vita tools -f json -o /tmp/base.json` a partir desse diretório: 139 LOW, 0 MEDIUM, 0 HIGH, saída 1 pelos LOW. No branch, `bandit -r core vita tools -b /tmp/base.json -f json`: 0 achados novos, saída 0. Totais continuam 139 LOW, 0 MEDIUM, 0 HIGH. `security_triage.py /tmp/bandit-full.json SECURITY_TRIAGE.md --check`: saída 0.
+- `validar_registro.py --expirados aviso`: saída 0, só os dois avisos de versão 3.4.1 de `cursor-grok-4-7` e `cursor-grok-4-7-il`. `LC_ALL=C bash tools/agente/replay/run_replay.sh`: 56 executados, saída 0.
+- **Não verificado:** actionlint, zizmor, Python 3.11/3.13 e o CI hospedado. `temporal_facts.export_snapshot(as_json=...)` continua na verdade Python. `complete` e `discard` não recebem esses flags. Subclasse de `bool` não foi exercitada: o interpretador recusa a declaração. O gate de mutação não cobre a remoção destas duas guardas enquanto `tools/targeted_mutation.py` estiver na `#243`.
+
 ## Rodada — requeue recusa reason que não é str — 2026-12-03
 
 - **Base:** `908aad87c3d309c10a86fab89b76e3ef15d9ac67` (`origin/main`, conferido com `git rev-parse origin/main` depois de `git fetch origin main`). Branch `cursor/requeue-reason-type-1c29`. Agent-Id: `grok-bot`.

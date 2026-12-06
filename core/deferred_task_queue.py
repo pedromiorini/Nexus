@@ -215,6 +215,8 @@ class DeferredTaskQueue:
 
     def export_snapshot(self, as_json: bool = False) -> Any:
         """Exporta somente tarefas pendentes; nenhum processamento é disparado."""
+        if type(as_json) is not bool:
+            raise TypeError("as_json deve ser bool")
         with self._lock:
             payload = {
                 "schema": self.SNAPSHOT_SCHEMA,
@@ -228,6 +230,8 @@ class DeferredTaskQueue:
 
     def restore_snapshot(self, snapshot: Any, replace: bool = False) -> Dict[str, Any]:
         """Valida o snapshot inteiro e restaura-o atomicamente, sem invalidar tarefas em voo."""
+        if type(replace) is not bool:
+            raise TypeError("replace deve ser bool")
         payload = copy.deepcopy(self._decode_snapshot(snapshot))
         with self._lock:
             if replace and self._in_flight:
