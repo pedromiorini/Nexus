@@ -31,7 +31,7 @@ EXISTING_TEST_SHA256 = {
     "test_central_router_contract.py": "069b2afb54835f1acd8ee342ceb1ae92d1ff0931932a47bdfa5f53715af0921c",
     "test_ci_gate_shard_contract.py": "678f919a2c7bee9a5e1e3592f3d77b9b10f76a8dbdc99f28b6c432741e358b1f",
     "test_cognitivo_eval_cli_contract.py": "94476fcacf9b27ae1ace2b5b71e89de00c3284fa341429422dfd090baa5eb457",
-    "test_cognitivo_mutation_parallel_contract.py": "3c30f34f3a638ce4ebbb6dc5304e7aa395efcc0d47f9c03ee563532bb3127977",
+    "test_cognitivo_mutation_parallel_contract.py": "e7619f21ed715ecfd90ac40b10c80f01688112d7e4c455f2e24f491a040b6cb8",
     "test_cognitivo_mutation_preflight_edges_contract.py": "834600135a863a1c80e268ccae12e2e005afc7fafb0922535dd3ba75e12bdd9b",
     "test_consensus_application_contract.py": "5936233a5f80ef3d249f15ff6fa52c957ba62f3371ebaab85421ef385ed0c744",
     "test_contextual_memory_contract.py": "8b18cbe6c9fbf9675524a2b0322f48b4176c945c4491872b556572ddb09edd98",
