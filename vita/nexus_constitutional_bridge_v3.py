@@ -226,6 +226,8 @@ class NexusConstitutionalBridge:
 
     def export_recovery_diagnostics(self, limit: int = 128, window_seconds: Optional[float] = None, as_json: bool = False):
         """Exporta um snapshot versionado para consumidores externos de observabilidade."""
+        if type(as_json) is not bool:
+            raise TypeError("as_json deve ser bool")
         payload = {
             "schema": self.RECOVERY_SCHEMA,
             "generated_at": time.time(),
