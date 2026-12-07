@@ -2541,6 +2541,7 @@ MUTATIONS = [
     Mutation('tr_package_drops_all_entry', 'core/cognitivo/__init__.py', '    "TemporalSequence",\n', '', tests=TR_TESTS),
 ]
 
+_MUTATION_NAMES = frozenset(mutation.name for mutation in MUTATIONS)
 
 MAX_JOBS = 32
 DEFAULT_MAX_JOBS = 8
@@ -4209,7 +4210,10 @@ def _classify_test_result(
             for signature in signatures
         )
     ]
-    if eof_assertion_candidates:
+    if eof_assertion_candidates and (
+        mutation_name in _MUTATION_EOF_ASSERTION_SIGNATURES
+        or mutation_name not in _MUTATION_NAMES
+    ):
         exact_eof_assertion_cases = [
             name
             for name in eof_assertion_candidates

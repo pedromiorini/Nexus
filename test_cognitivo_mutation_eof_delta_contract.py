@@ -435,6 +435,22 @@ class CognitiveMutationEOFDeltaContract(unittest.TestCase):
                             "inconclusive",
                         )
 
+    def test_eof_signature_does_not_reclassify_non_target_mutant(self):
+        target = "cm_stats_dimensions_dropped"
+        tests, ran, headers = _ASSERTION_CASES[target]
+        output = _assertion_log(target, headers, ran)
+        non_target = next(
+            mutation
+            for mutation in cm.MUTATIONS
+            if mutation.name == "cm_missing_value_not_unknown"
+        )
+        self.assertEqual(non_target.tests, tests)
+        self.assertNotIn(non_target.name, cm._MUTATION_EOF_ASSERTION_SIGNATURES)
+        self.assertEqual(
+            cm._classify_test_result(1, output, non_target.name, non_target.tests),
+            "killed",
+        )
+
     def test_historical_eof_extractor_crash_signature_remains_harness_failure(self):
         name = "cm_stats_dimensions_dropped"
         tests = ("test_contextual_memory_contract.py",)
