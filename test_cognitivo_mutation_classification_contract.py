@@ -374,6 +374,53 @@ class MutationClassificationContract(unittest.TestCase):
         sections.append(f"Ran {ran} test{plural} in 0.001s\n\nFAILED ({summary})\n")
         return "".join(sections)
 
+    def sr_claims_keyerror_events(self, run_id="unit-test", scenario_ids=None, reverse=False):
+        scenario_ids = scenario_ids or (
+            "33fe150b-28eb-459e-a8b4-d38174036d53",
+            "7fd8a6ca-89ea-4532-978c-3aab52f45345",
+        )
+        cases = (
+            (
+                "test_claim_in_outcome_is_recorded_per_scenario",
+                78,
+                'self.assertEqual(engine.unverified_claims[scenario.scenario_id], '
+                '["DEPLOY_FIX: system_status=secure"])',
+                scenario_ids[0],
+            ),
+            (
+                "test_claims_do_not_leak_into_the_next_scenario",
+                97,
+                'self.assertEqual(engine.unverified_claims[first.scenario_id], '
+                '["DEPLOY_FIX: system_status=secure"])',
+                scenario_ids[1],
+            ),
+        )
+        if reverse:
+            cases = tuple(reversed(cases))
+        events = []
+        for method, line, source, scenario_id in cases:
+            header = (
+                f"ERROR: {method} "
+                "(test_scm_review_addendum_contract.SC11ClaimsAreMarkedUnverified."
+                f"{method})"
+            )
+            details = (
+                "Traceback (most recent call last):\n"
+                f'  File "/tmp/nexus-cognitivo-mutation-{run_id}/repo0/'
+                f'test_scm_review_addendum_contract.py", line {line}, in {method}\n'
+                f"    {source}\n"
+                f"KeyError: '{scenario_id}'"
+            )
+            events.append((header, details))
+        return tuple(events)
+
+    def sr_claims_keyerror_output(self, run_id="unit-test", scenario_ids=None, reverse=False):
+        return "..EE..........\n" + self.completed_failure_output(
+            self.sr_claims_keyerror_events(run_id, scenario_ids, reverse),
+            "errors=2",
+            ran=14,
+        )
+
     def module_import_cycle_output(self, case, additional_events=()):
         _, _, expected_events = case
         events = (*expected_events, *additional_events)
@@ -1040,6 +1087,103 @@ class MutationClassificationContract(unittest.TestCase):
     def test_errors_without_harness_signature_are_inconclusive(self):
         output = "ERROR: test_f (test_mod.Contract.test_f)\nRan 1 test in 0.001s\n\nFAILED (errors=1)\n"
         self.assertEqual(cm._classify_test_result(1, output), "inconclusive")
+
+    def test_sc11_claim_keyerror_pair_kills_only_the_two_exact_mutants(self):
+        output = self.sr_claims_keyerror_output(
+            "varying-path-20261206",
+            ("a00f0d1c-0d82-4d29-9655-e3c7ddcae86b", "ff9d88f9-753f-4fed-93e5-06050dd9af82"),
+        )
+        tests = ("test_scm_review_addendum_contract.py",)
+        for mutation_name in ("sr_claims_not_recorded", "sr_claims_not_collected"):
+            with self.subTest(mutation=mutation_name):
+                self.assertEqual(
+                    cm._classify_test_result(1, output, mutation_name, tests),
+                    "killed",
+                )
+        self.assertEqual(
+            cm._classify_test_result(
+                1, output, "sr_claims_stale_across_scenarios", tests
+            ),
+            "inconclusive",
+        )
+
+    def test_sc11_claim_keyerror_pair_rejects_unexpected_prelude_text(self):
+        output = self.sr_claims_keyerror_output("unexpected-prelude")
+        candidate = output.replace(
+            "..EE..........\n",
+            "..EE..........\nunexpected harness diagnostic\n",
+            1,
+        )
+        self.assertEqual(
+            cm._classify_test_result(
+                1,
+                candidate,
+                "sr_claims_not_recorded",
+                ("test_scm_review_addendum_contract.py",),
+            ),
+            "inconclusive",
+        )
+
+    def test_sc11_claim_keyerror_pair_rejects_changed_or_incomplete_evidence(self):
+        output = self.sr_claims_keyerror_output("baseline")
+        tests = ("test_scm_review_addendum_contract.py",)
+        unrelated_error = (
+            "ERROR: test_extra (test_unrelated.Contract.test_extra)",
+            "Traceback (most recent call last):\nRuntimeError: extra error",
+        )
+        changed_uuid = output.replace(
+            "KeyError: '33fe150b-28eb-459e-a8b4-d38174036d53'",
+            "KeyError: 'not-a-scenario-id'",
+            1,
+        )
+        changed_source = output.replace(
+            "engine.unverified_claims[scenario.scenario_id]",
+            "engine.unverified_claims.get(scenario.scenario_id)",
+            1,
+        )
+        changed_test_path = output.replace(
+            "test_scm_review_addendum_contract.py\", line 78",
+            "test_other_contract.py\", line 78",
+            1,
+        )
+        extra_error_output = "..EEE.........\n" + self.completed_failure_output(
+            (*self.sr_claims_keyerror_events("extra"), unrelated_error), "errors=3", ran=14
+        )
+        extra_failure_output = "..EEF.........\n" + self.completed_failure_output(
+            (*self.sr_claims_keyerror_events("extra"), (
+                "FAIL: test_extra (test_unrelated.Contract.test_extra)",
+                "Traceback (most recent call last):\nAssertionError: extra failure",
+            )),
+            "errors=2, failures=1",
+            ran=14,
+        )
+        one_event_output = "..E...........\n" + self.completed_failure_output(
+            (self.sr_claims_keyerror_events("extra")[0],), "errors=1", ran=14
+        )
+        controls = (
+            ("wrong mutation", output, "sr_claims_stale_across_scenarios", tests),
+            ("wrong suite", output, "sr_claims_not_recorded", ("test_other.py",)),
+            ("reordered events", self.sr_claims_keyerror_output("reverse", reverse=True), "sr_claims_not_recorded", tests),
+            ("changed UUID error", changed_uuid, "sr_claims_not_recorded", tests),
+            ("changed test source", changed_source, "sr_claims_not_recorded", tests),
+            ("wrong test file path", changed_test_path, "sr_claims_not_recorded", tests),
+            ("extra error event", extra_error_output, "sr_claims_not_recorded", tests),
+            ("extra assertion failure", extra_failure_output, "sr_claims_not_recorded", tests),
+            ("one event omitted", one_event_output, "sr_claims_not_recorded", tests),
+            ("summary count changed", output.replace("errors=2", "errors=1", 1), "sr_claims_not_recorded", tests),
+            ("summary has extra field", output.replace("FAILED (errors=2)", "FAILED (errors=2, failures=0)"), "sr_claims_not_recorded", tests),
+            ("Ran count changed", output.replace("Ran 14 tests", "Ran 13 tests", 1), "sr_claims_not_recorded", tests),
+            ("progress line missing", output.split("\n", 1)[1], "sr_claims_not_recorded", tests),
+            ("truncation marker", output.replace("..EE..........\n", "...[TRUNCATED: evidence omitted]...\n", 1), "sr_claims_not_recorded", tests),
+            ("summary missing", output[: output.index("Ran 14 tests")], "sr_claims_not_recorded", tests),
+            ("transcript tail added", output + "runner output continued\n", "sr_claims_not_recorded", tests),
+        )
+        for label, candidate, mutation_name, mutation_tests in controls:
+            with self.subTest(control=label):
+                self.assertEqual(
+                    cm._classify_test_result(1, candidate, mutation_name, mutation_tests),
+                    "inconclusive",
+                )
 
     def test_confirmed_mutation_signatures_require_exact_name_tests_and_complete_counts(self):
         for name, tests, header, details, extra_events, summary, ran in self.confirmed_mutation_signature_cases():

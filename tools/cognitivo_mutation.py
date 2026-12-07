@@ -4023,6 +4023,102 @@ def _unittest_event_counts_match(output: str, ran_start: int, counts: dict[str, 
     )
 
 
+_SC11_CLAIMS_KEYERROR_MUTATIONS = frozenset(
+    {"sr_claims_not_recorded", "sr_claims_not_collected"}
+)
+_SC11_CLAIMS_KEYERROR_TESTS = ("test_scm_review_addendum_contract.py",)
+_SC11_CLAIMS_KEYERROR_UUID = re.compile(
+    r"KeyError: '[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}'"
+)
+_SC11_CLAIMS_KEYERROR_SIGNATURES = (
+    _signature_event(
+        "ERROR",
+        "ERROR: test_claim_in_outcome_is_recorded_per_scenario "
+        "(test_scm_review_addendum_contract.SC11ClaimsAreMarkedUnverified."
+        "test_claim_in_outcome_is_recorded_per_scenario)",
+        "Traceback (most recent call last):",
+        re.compile(
+            r'(?m)^  File "[^"\r\n]*/test_scm_review_addendum_contract\.py", '
+            r"line 78, in test_claim_in_outcome_is_recorded_per_scenario$"
+        ),
+        'self.assertEqual(engine.unverified_claims[scenario.scenario_id], '
+        '["DEPLOY_FIX: system_status=secure"])',
+        terminal=_SC11_CLAIMS_KEYERROR_UUID,
+    ),
+    _signature_event(
+        "ERROR",
+        "ERROR: test_claims_do_not_leak_into_the_next_scenario "
+        "(test_scm_review_addendum_contract.SC11ClaimsAreMarkedUnverified."
+        "test_claims_do_not_leak_into_the_next_scenario)",
+        "Traceback (most recent call last):",
+        re.compile(
+            r'(?m)^  File "[^"\r\n]*/test_scm_review_addendum_contract\.py", '
+            r"line 97, in test_claims_do_not_leak_into_the_next_scenario$"
+        ),
+        'self.assertEqual(engine.unverified_claims[first.scenario_id], '
+        '["DEPLOY_FIX: system_status=secure"])',
+        terminal=_SC11_CLAIMS_KEYERROR_UUID,
+    ),
+)
+_SC11_CLAIMS_KEYERROR_FIRST_EVENT_PREFIX = (
+    "..EE..........\n"
+    + "=" * 70
+    + "\n"
+    + _SC11_CLAIMS_KEYERROR_SIGNATURES[0][1]
+    + "\n"
+    + "-" * 70
+    + "\n"
+)
+
+
+def _sc11_claims_keyerror_event_matches(block, signature) -> bool:
+    if not _signature_event_matches(block, signature):
+        return False
+    details = block[2]
+    frames = re.findall(r'(?m)^  File "[^"\r\n]+", line [0-9]+, in [^\r\n]+$', details)
+    exceptions = [
+        line.strip()
+        for line in details.splitlines()
+        if re.match(r"^[A-Za-z_][A-Za-z0-9_.]*Error:", line.strip())
+    ]
+    return (
+        details.count("Traceback (most recent call last):") == 1
+        and len(frames) == 1
+        and len(exceptions) == 1
+        and _SC11_CLAIMS_KEYERROR_UUID.fullmatch(exceptions[0]) is not None
+    )
+
+
+def _classify_sc11_claims_keyerror_pair(
+    output: str,
+    mutation_tests: tuple[str, ...] | None,
+    ran_line: re.Match[str],
+    ran_count: str,
+    counts: dict[str, int],
+    ran_start: int,
+) -> str:
+    blocks = _unittest_event_blocks(output, ran_start)
+    if (
+        mutation_tests != _SC11_CLAIMS_KEYERROR_TESTS
+        or ran_count != "14"
+        or not ran_line.group(0).startswith("Ran 14 tests in ")
+        or counts != {"errors": 2}
+        or not output.startswith(_SC11_CLAIMS_KEYERROR_FIRST_EVENT_PREFIX)
+        or "[TRUNCATED:" in output
+        or not output.endswith("FAILED (errors=2)\n")
+        or len(blocks) != 2
+        or any(block[0] != "ERROR" for block in blocks)
+        or not _unittest_event_counts_match(output, ran_start, counts)
+        or not all(
+            _sc11_claims_keyerror_event_matches(block, signature)
+            and _signature_event_markers_are_ordered(block, signature)
+            for block, signature in zip(blocks, _SC11_CLAIMS_KEYERROR_SIGNATURES)
+        )
+    ):
+        return "inconclusive"
+    return "killed"
+
+
 def _classify_test_result(
     exit_code: int,
     output: str,
@@ -4087,6 +4183,16 @@ def _classify_test_result(
             return "inconclusive"
     failures = counts.get("failures", 0)
     errors = counts.get("errors", 0)
+
+    if mutation_name in _SC11_CLAIMS_KEYERROR_MUTATIONS:
+        return _classify_sc11_claims_keyerror_pair(
+            output,
+            mutation_tests,
+            ran_lines[0],
+            ran_count,
+            counts,
+            ran_summaries[0].start(),
+        )
 
     exact_log = _MUTATION_EXACT_LOG_SIGNATURES.get(mutation_name)
     if exact_log is not None:
