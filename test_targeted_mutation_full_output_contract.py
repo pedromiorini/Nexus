@@ -1,6 +1,7 @@
 """Contrato do retorno integral opcional do runner de mutações."""
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from types import SimpleNamespace
 import tempfile
@@ -46,6 +47,16 @@ class TargetedMutationFullOutputContract(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(output, FULL_OUTPUT)
         self.assertGreater(len(output), 3000)
+
+    def test_run_tests_can_disable_inherited_unbuffered_output(self):
+        completed = SimpleNamespace(returncode=1, stdout=FULL_OUTPUT)
+        with mock.patch.dict(os.environ, {"PYTHONUNBUFFERED": "1"}):
+            with mock.patch.object(
+                tm.subprocess, "run", return_value=completed
+            ) as run:
+                tm.run_tests(self.root, TESTS, unbuffered_output=False)
+
+        self.assertNotIn("PYTHONUNBUFFERED", run.call_args.kwargs["env"])
 
     def test_evaluator_classifies_full_output_but_reports_only_tail(self):
         calls = []
@@ -93,6 +104,25 @@ class TargetedMutationFullOutputContract(unittest.TestCase):
         self.assertIn("timeout", result["output_tail"])
         self.assertNotIn("mutante considerado morto", result["output_tail"])
         self.assertEqual((self.root / "mod.py").read_text(encoding="utf-8"), "def f():\n    return 1\n")
+
+    def test_cf_reexport_evaluator_disables_inherited_unbuffered_output(self):
+        calls = []
+
+        def fake_run_tests(workdir, tests, *, full_output=False, unbuffered_output=None):
+            calls.append((full_output, unbuffered_output))
+            return 1, "Ran 1 test in 0.001s\n\nFAILED (failures=1)\n"
+
+        mutation = Mutation(
+            "cf_monolith_stops_reexporting",
+            "mod.py",
+            "return 1",
+            "return 2",
+            TESTS,
+        )
+        with mock.patch.object(cm, "run_tests", side_effect=fake_run_tests):
+            cm.evaluate_mutation(self.root, mutation)
+
+        self.assertEqual(calls, [(True, False)])
 
 
 if __name__ == "__main__":

@@ -3718,7 +3718,32 @@ _MUTATION_EXACT_LOG_SIGNATURES = {
         ),
     ),
 }
-_MUTATION_TEMP_ROOT = re.compile(r"(/tmp/nexus-cognitivo-mutation-)[^/\r\n]+/repo[0-9]+")
+_CF_MONOLITH_REEXPORT_EXACT_LOG = (
+    CF_TESTS,
+    46,
+    {"failures": 1, "errors": 3},
+    "failures=1, errors=3",
+    4,
+    "45f44cd8e1a244373ea7cd89fe5a6c71d5a13e5c91f15c1d86468d154a5deffe",
+)
+_CF_MONOLITH_REEXPORT_TRANSCRIPT_SHA256 = (
+    "13f872c2414a1bf0c18f89cf9b903be3c50956bd4055d349823efe94a692e9d5"
+)
+_CF_MONOLITH_REEXPORT_PSUTIL_BANNER = (
+    "⚠️  psutil not available - install for system monitoring"
+)
+_CF_MONOLITH_REEXPORT_SEMANTIC_BANNERS = (
+    "⚠️  FAISS/SentenceTransformers not available - using keyword fallback",
+    "✅ FAISS + SentenceTransformers loaded successfully",
+)
+_CF_MONOLITH_REEXPORT_POST_LOG = (
+    "🔮💭 POST 37 - RealCounterfactualReasoningEngine initialized "
+    "(What-if reasoning active)"
+)
+_MUTATION_TEMP_ROOT = re.compile(
+    r'(?m)(^  File ")(?:/[^\r\n"]*)/nexus-cognitivo-mutation-'
+    r'[^/\r\n"]+/repo[0-9]+'
+)
 _PYTHON_311_INSPECT_PATH = re.compile(
     r'(?m)(^  File ")(?:'
     r'/home/ubuntu/\.local/share/uv/python/'
@@ -3731,7 +3756,9 @@ _PYTHON_311_INSPECT_PATH = re.compile(
 def _mutation_event_log_digest(blocks) -> str:
     payload_parts = []
     for kind, header, details in blocks:
-        normalized_details = _MUTATION_TEMP_ROOT.sub(r"\1<run>/repo", details)
+        normalized_details = _MUTATION_TEMP_ROOT.sub(
+            r'\1/tmp/nexus-cognitivo-mutation-<run>/repo', details
+        )
         normalized_details = _PYTHON_311_INSPECT_PATH.sub(
             r"\1<python>\2", normalized_details
         )
@@ -3745,6 +3772,53 @@ def _mutation_event_log_digest_matches(blocks, expected_digests) -> bool:
     if isinstance(expected_digests, str):
         return actual_digest == expected_digests
     return actual_digest in expected_digests
+
+
+def _cf_monolith_reexport_transcript_matches(output: str) -> bool:
+    summaries = list(re.finditer(r"(?m)^FAILED \(failures=1, errors=3\)$", output))
+    post_log = re.search(
+        rf"(?m)^{re.escape(_CF_MONOLITH_REEXPORT_POST_LOG)}$", output
+    )
+    if len(summaries) != 1 or post_log is None:
+        return False
+    summary = summaries[0]
+    if summary.end() >= post_log.start():
+        return False
+
+    banner_region = output[summary.end() : post_log.start()]
+    if not banner_region.startswith("\n"):
+        return False
+    psutil_banner_count = 0
+    semantic_banner_count = 0
+    for line in banner_region[1:].splitlines(keepends=True):
+        if not line.endswith("\n"):
+            return False
+        banner = line[:-1]
+        if banner == _CF_MONOLITH_REEXPORT_PSUTIL_BANNER:
+            psutil_banner_count += 1
+            if psutil_banner_count > 1:
+                return False
+        elif banner in _CF_MONOLITH_REEXPORT_SEMANTIC_BANNERS:
+            semantic_banner_count += 1
+            if semantic_banner_count > 1:
+                return False
+        else:
+            return False
+
+    normalized = output[: summary.end()] + "\n" + output[post_log.start() :]
+    normalized = _MUTATION_TEMP_ROOT.sub(
+        r"\1<MUTATION_ROOT>", normalized
+    )
+    normalized, duration_matches = re.subn(
+        r"(?m)^Ran 46 tests in [0-9]+\.[0-9]{3}s$",
+        "Ran 46 tests in <duration>",
+        normalized,
+    )
+    return (
+        duration_matches == 1
+        and hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+        == _CF_MONOLITH_REEXPORT_TRANSCRIPT_SHA256
+    )
 
 
 def _parse_unittest_count(value: str) -> int:
@@ -4119,6 +4193,41 @@ def _classify_sc11_claims_keyerror_pair(
     return "killed"
 
 
+def _classify_cf_monolith_reexport_log(
+    output: str,
+    mutation_tests: tuple[str, ...] | None,
+    ran_line: re.Match[str],
+    ran_count: str,
+    counts: dict[str, int],
+    ran_start: int,
+) -> str:
+    (
+        expected_tests,
+        expected_ran,
+        expected_counts,
+        expected_summary,
+        expected_events,
+        expected_digest,
+    ) = _CF_MONOLITH_REEXPORT_EXACT_LOG
+    blocks = _unittest_event_blocks(output, ran_start)
+    failed_summaries = list(_UNITTEST_FAILED.finditer(output))
+    if (
+        mutation_tests != expected_tests
+        or ran_count != str(expected_ran)
+        or not ran_line.group(0).startswith(f"Ran {expected_ran} tests in ")
+        or counts != expected_counts
+        or len(failed_summaries) != 1
+        or failed_summaries[0].group(1) != expected_summary
+        or len(blocks) != expected_events
+        or "[TRUNCATED:" in output
+        or not _unittest_event_counts_match(output, ran_start, counts)
+        or not _mutation_event_log_digest_matches(blocks, expected_digest)
+        or not _cf_monolith_reexport_transcript_matches(output)
+    ):
+        return "inconclusive"
+    return "killed"
+
+
 def _classify_test_result(
     exit_code: int,
     output: str,
@@ -4183,6 +4292,16 @@ def _classify_test_result(
             return "inconclusive"
     failures = counts.get("failures", 0)
     errors = counts.get("errors", 0)
+
+    if mutation_name == "cf_monolith_stops_reexporting":
+        return _classify_cf_monolith_reexport_log(
+            output,
+            mutation_tests,
+            ran_lines[0],
+            ran_count,
+            counts,
+            ran_summaries[0].start(),
+        )
 
     if mutation_name in _SC11_CLAIMS_KEYERROR_MUTATIONS:
         return _classify_sc11_claims_keyerror_pair(
@@ -4440,10 +4559,23 @@ def evaluate_mutation(workdir: Path, m: Mutation) -> dict:
     target.write_text(original.replace(m.needle, m.replacement, 1), encoding="utf-8")
     started = time.time()
     try:
-        code, output = run_tests(workdir, m.tests, full_output=True)
+        if m.name == "cf_monolith_stops_reexporting":
+            code, output = run_tests(
+                workdir,
+                m.tests,
+                full_output=True,
+                unbuffered_output=False,
+            )
+        else:
+            code, output = run_tests(workdir, m.tests, full_output=True)
     finally:
         target.write_text(original, encoding="utf-8")
+    transcript = _capture_output_transcript(output)
     status = _classify_test_result(code, output, m.name, m.tests)
+    if m.name == "cf_monolith_stops_reexporting" and (
+        not transcript["complete"] or transcript["truncated"]
+    ):
+        status = "inconclusive"
     return {
         "name": m.name,
         "target": m.target,
@@ -4452,7 +4584,7 @@ def evaluate_mutation(workdir: Path, m: Mutation) -> dict:
         "exit_code": code,
         "duration_seconds": round(time.time() - started, 3),
         "output_tail": output[-3000:],
-        "output_transcript": _capture_output_transcript(output),
+        "output_transcript": transcript,
     }
 
 

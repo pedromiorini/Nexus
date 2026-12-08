@@ -194,6 +194,32 @@ EXACT_MUTATION_TESTS = {
     "sn_monolith_stops_reexporting": cm.SN_TESTS,
 }
 
+CF_MONOLITH_REEXPORT_TESTS = (
+    "test_counterfactual_extraction_contract.py",
+    "test_counterfactual_contract.py",
+    "test_counterfactual_gap3_contract.py",
+    "test_counterfactual_gap4_contract.py",
+    "test_counterfactual_planner_contract.py",
+    "test_counterfactual_dox_contract.py",
+)
+CF_MONOLITH_REEXPORT_LOG_FIXTURE = _decode_mutation_log(
+    (
+        b"c-qyLQEw7K5P;wBS4{fCk-"
+        b"*g!V+|3Lre2dKwlr|2Z*G>o0oLyAlHI+w_$N$^PrlSYpwIpu|A74o&Rv00MFqvw&I{bIGqW@E%^Xn_?Z"
+        b"<H(Ehj;1EfU0?PP@|tkIpl}bH^1MS>uf`iuH1-Qpd!QOU=%Qs2M-"
+        b"wQt_Tb2(K+nu07g57d|ITVYIjOJ=(ja-"
+        b"<zltGI7zWp{hZBEfOSj2kdci3SnlP2a5u=2f>vB#htG<1Au)=$!#!p_#)X&4%$bo({3k>ZT>Rd(RiZ<N"
+        b"@|3y$2E|8<#JMB0MvuRMGHDu)NDQ!X`Ing590DnIB{*K>ejWQTKbvE%RiPN8ILfw*4QRgj*Q0QxdNv53"
+        b"WW#hK%48rm6!h)EDkZZ(s?OZpTZPfqii#(oMU(~Qc_6&w+t>3;$E@0-"
+        b"MC?IiQHCYZgsfso}zPORmw7x;@lic$8v}1nm5`Cq3+j4o1<!l99N}l&UNe9Vk(7~XLwR*4+~{jUE6ZIb"
+        b"3*rb51vl|&5Slm`XNmx&84y4F+aqj4!J@msEH2UVl?rhY?U<nXOzaX6AO4<D)RqJ>Z0uDpxxTOp?0ZEO"
+        b"Sl}WepEbKf8fFadhWdqdzSWQ4K&ZNT7#*U%xAjtBiJns=|&Tv3ZAA6Jt@OLMHq{bFas?KZxh{4>bv%Js"
+        b"YKjLQ+WzaSo~A4uKskmhKG;Jdby%-52EeHjtfdu<7W`|X{>XLuC-MIEYfqWMm6~I{=?VLZvaLv_fnOK-"
+        b"t5yl`EkBzaNk&PW9Kmg>V@>i(%jFCDMYus*(DrM3nWmqBZCaB`@v!E$Pi9(Oxq%b>6<OMx_tNP>hkSJI"
+        b"Bs_nXzb9*-!2@w9JPQe`5IFQPlnvrWgljLsDPLIr+ROFe*+D47s3"
+    )
+)
+
 
 def _change_summary_count(output, field, delta):
     summary = cm._UNITTEST_FAILED.search(output)
@@ -2570,6 +2596,335 @@ class MutationClassificationContract(unittest.TestCase):
                         cm._classify_test_result(1, candidate, name, tests),
                         "inconclusive",
                     )
+
+    def test_cf_monolith_stops_reexporting_kills_only_exact_complete_log(self):
+        name = "cf_monolith_stops_reexporting"
+        tests = CF_MONOLITH_REEXPORT_TESTS
+        catalog_entries = [
+            mutation for mutation in cm.MUTATIONS if mutation.name == name
+        ]
+        self.assertEqual(len(catalog_entries), 1)
+        self.assertEqual(catalog_entries[0].tests, tests)
+
+        for run_id in ("fixture-a", "fixture-b"):
+            output = CF_MONOLITH_REEXPORT_LOG_FIXTURE.replace(
+                "__MUTATION_ROOT__",
+                f"/tmp/nexus-cognitivo-mutation-{run_id}/repo0",
+            )
+            with self.subTest(run_id=run_id):
+                self.assertNotIn("__MUTATION_ROOT__", output)
+                self.assertEqual(
+                    cm._classify_test_result(1, output, name, tests),
+                    "killed",
+                )
+
+        output = CF_MONOLITH_REEXPORT_LOG_FIXTURE.replace(
+            "__MUTATION_ROOT__",
+            "/tmp/nexus-cognitivo-mutation-negative-control/repo0",
+        )
+        ran = cm._UNITTEST_RAN.search(output)
+        summary = cm._UNITTEST_FAILED.search(output)
+        events = list(cm._UNITTEST_EVENT.finditer(output))
+        self.assertIsNotNone(ran)
+        self.assertIsNotNone(summary)
+        self.assertEqual(len(events), 4)
+
+        extra_event = (
+            "ERROR: test_unexpected (test_unrelated.Contract.test_unexpected)\n"
+            "Traceback (most recent call last):\n"
+            "RuntimeError: unexpected\n"
+            "----------------------------------------------------------------------\n"
+        )
+        with_extra_event = output[: ran.start()] + extra_event + output[ran.start() :]
+        with_extra_event = _change_summary_count(with_extra_event, "errors", 1)
+        without_first_event = output[: events[0].start()] + output[events[1].start() :]
+        without_first_event = _change_summary_count(without_first_event, "errors", -1)
+        reordered_events = (
+            output[: events[0].start()]
+            + output[events[1].start() : events[2].start()]
+            + output[events[0].start() : events[1].start()]
+            + output[events[2].start() :]
+        )
+        truncated = (
+            output
+            + "\n...[TRUNCATED: 12 UTF-8 bytes omitted; SHA-256 in metadata]...\n"
+        )
+        event_after_summary = (
+            output + "\nERROR: test_extra (test_mod.Extra.test_extra)\n"
+        )
+        missing_summary = output[: summary.start()]
+
+        controls = (
+            ("wrong mutation name", output, name + "_other", tests),
+            ("wrong test tuple", output, name, tests[:-1]),
+            (
+                "altered event header",
+                output.replace(
+                    "test_world_model_protocol_is_used_when_available",
+                    "test_world_model_protocol_changed",
+                    1,
+                ),
+                name,
+                tests,
+            ),
+            (
+                "altered event traceback",
+                output.replace(
+                    "TypeError: 'NoneType' object is not callable",
+                    "TypeError: altered",
+                    1,
+                ),
+                name,
+                tests,
+            ),
+            (
+                "altered direct assertion",
+                output.replace("None is not <class", "False is not <class", 1),
+                name,
+                tests,
+            ),
+            (
+                "wrong test count",
+                output.replace("Ran 46 tests", "Ran 45 tests", 1),
+                name,
+                tests,
+            ),
+            (
+                "wrong failure summary",
+                _change_summary_count(output, "errors", 1),
+                name,
+                tests,
+            ),
+            (
+                "reordered failure summary",
+                output.replace(
+                    "FAILED (failures=1, errors=3)",
+                    "FAILED (errors=3, failures=1)",
+                    1,
+                ),
+                name,
+                tests,
+            ),
+            ("extra event", with_extra_event, name, tests),
+            ("missing event", without_first_event, name, tests),
+            ("reordered events", reordered_events, name, tests),
+            ("truncated transcript marker", truncated, name, tests),
+            ("event after summary", event_after_summary, name, tests),
+            ("missing summary", missing_summary, name, tests),
+        )
+        for label, candidate, candidate_name, candidate_tests in controls:
+            with self.subTest(control=label):
+                self.assertEqual(
+                    cm._classify_test_result(
+                        1, candidate, candidate_name, candidate_tests
+                    ),
+                    "inconclusive",
+                )
+
+    def test_cf_monolith_reexport_rejects_unexpected_transcript_envelope(self):
+        name = "cf_monolith_stops_reexporting"
+        tests = CF_MONOLITH_REEXPORT_TESTS
+        output = CF_MONOLITH_REEXPORT_LOG_FIXTURE.replace(
+            "__MUTATION_ROOT__",
+            "/tmp/nexus-cognitivo-mutation-envelope-control/repo0",
+        )
+        event = cm._UNITTEST_EVENT.search(output)
+        events = list(cm._UNITTEST_EVENT.finditer(output))
+        summary = cm._UNITTEST_FAILED.search(output)
+        self.assertIsNotNone(event)
+        self.assertGreaterEqual(len(events), 2)
+        self.assertIsNotNone(summary)
+
+        changed_path = output.replace(
+            "/tmp/nexus-cognitivo-mutation-envelope-control/repo0",
+            "/tmp/nexus-cognitivo-mutation-envelope-other/repo17",
+        )
+        changed_tmp_root = output.replace(
+            "/tmp/nexus-cognitivo-mutation-envelope-control/repo0",
+            "/var/tmp/nexus-cognitivo-mutation-envelope-control/repo0",
+        )
+        changed_duration = re.sub(
+            r"(?m)^Ran 46 tests in [0-9]+\.[0-9]{3}s$",
+            "Ran 46 tests in 12.345s",
+            output,
+            count=1,
+        )
+        self.assertEqual(
+            cm._classify_test_result(1, changed_path, name, tests), "killed"
+        )
+        self.assertEqual(
+            cm._classify_test_result(1, changed_tmp_root, name, tests), "killed"
+        )
+        self.assertEqual(
+            cm._classify_test_result(1, changed_duration, name, tests), "killed"
+        )
+
+        with_extra_before_events = (
+            output[: event.start()]
+            + "unexpected runner preamble __MUTATION_ROOT__/not-a-capture\n"
+            + output[event.start() :]
+        )
+        with_extra_between_events = (
+            output[: events[1].start()]
+            + "unexpected runner interstitial\n"
+            + output[events[1].start() :]
+        )
+        with_extra_after_summary = (
+            output[: summary.end()]
+            + "\nunexpected runner trailer\n"
+            + output[summary.end() :]
+        )
+        for label, candidate in (
+            ("extra before events", with_extra_before_events),
+            ("extra between events", with_extra_between_events),
+            ("extra after summary", with_extra_after_summary),
+        ):
+            with self.subTest(control=label):
+                self.assertEqual(
+                    cm._classify_test_result(1, candidate, name, tests),
+                    "inconclusive",
+                )
+
+    def test_cf_monolith_reexport_accepts_only_exact_optional_dependency_banners(self):
+        name = "cf_monolith_stops_reexporting"
+        tests = CF_MONOLITH_REEXPORT_TESTS
+        known_transcript = CF_MONOLITH_REEXPORT_LOG_FIXTURE.replace(
+            "__MUTATION_ROOT__",
+            "/tmp/nexus-cognitivo-mutation-dependency-control/repo0",
+        )
+        psutil_unavailable = "⚠️  psutil not available - install for system monitoring"
+        semantic_available = "✅ FAISS + SentenceTransformers loaded successfully"
+        semantic_unavailable = (
+            "⚠️  FAISS/SentenceTransformers not available - using keyword fallback"
+        )
+        optional_banners = {
+            psutil_unavailable,
+            semantic_available,
+            semantic_unavailable,
+        }
+        output = "".join(
+            line
+            for line in known_transcript.splitlines(keepends=True)
+            if (line[:-1] if line.endswith("\n") else line) not in optional_banners
+        )
+        post_log_start = output.index("🔮💭 POST 37 - RealCounterfactualReasoningEngine initialized")
+        first_event_start = cm._UNITTEST_EVENT.search(output).start()
+
+        def with_banner_before_events(banner):
+            return output[:first_event_start] + f"{banner}\n" + output[first_event_start:]
+
+        def with_banner_after_all_logs(banner):
+            return output.rstrip("\n") + f"\n{banner}\n"
+
+        def with_banners(banners):
+            return (
+                output[:post_log_start]
+                + "".join(f"{banner}\n" for banner in banners)
+                + output[post_log_start:]
+            )
+
+        self.assertEqual(
+            cm._classify_test_result(1, output, name, tests),
+            "killed",
+        )
+
+        for psutil_installed in (True, False):
+            for semantic_dependencies_installed in (True, False):
+                banners = []
+                if not psutil_installed:
+                    banners.append(psutil_unavailable)
+                banners.append(
+                    semantic_available
+                    if semantic_dependencies_installed
+                    else semantic_unavailable
+                )
+                candidate = with_banners(banners)
+                with self.subTest(
+                    psutil_installed=psutil_installed,
+                    semantic_dependencies_installed=semantic_dependencies_installed,
+                ):
+                    self.assertEqual(
+                        cm._classify_test_result(1, candidate, name, tests),
+                        "killed",
+                    )
+
+        invalid_transcripts = (
+            (
+                "duplicate psutil banner",
+                with_banners(
+                    [psutil_unavailable, psutil_unavailable, semantic_unavailable]
+                ),
+            ),
+            (
+                "duplicate semantic banner",
+                with_banners(
+                    [psutil_unavailable, semantic_unavailable, semantic_unavailable]
+                ),
+            ),
+            (
+                "both semantic alternatives",
+                with_banners(
+                    [psutil_unavailable, semantic_unavailable, semantic_available]
+                ),
+            ),
+            (
+                "altered banner",
+                with_banners(
+                    [
+                        "⚠️ psutil not available - install for system monitoring",
+                        semantic_unavailable,
+                    ]
+                ),
+            ),
+            (
+                "arbitrary banner",
+                with_banners(["⚠️  optional dependency warning", semantic_unavailable]),
+            ),
+            ("psutil banner before first event", with_banner_before_events(psutil_unavailable)),
+            (
+                "semantic banner before first event",
+                with_banner_before_events(semantic_unavailable),
+            ),
+            ("psutil banner after all logs", with_banner_after_all_logs(psutil_unavailable)),
+            (
+                "semantic banner after all logs",
+                with_banner_after_all_logs(semantic_unavailable),
+            ),
+        )
+        for label, candidate in invalid_transcripts:
+            with self.subTest(control=label):
+                self.assertEqual(
+                    cm._classify_test_result(1, candidate, name, tests),
+                    "inconclusive",
+                )
+
+    def test_cf_monolith_stops_reexporting_is_inconclusive_when_saved_transcript_truncates(
+        self,
+    ):
+        mutation = next(
+            mutation
+            for mutation in cm.MUTATIONS
+            if mutation.name == "cf_monolith_stops_reexporting"
+        )
+        target = self.root / mutation.target
+        target.parent.mkdir(parents=True)
+        target.write_text(mutation.needle, encoding="utf-8")
+        output = CF_MONOLITH_REEXPORT_LOG_FIXTURE.replace(
+            "__MUTATION_ROOT__",
+            "/tmp/nexus-cognitivo-mutation-truncated-record/repo0",
+        )
+
+        with (
+            mock.patch.object(cm, "run_tests", return_value=(1, output)) as run,
+            mock.patch.object(cm, "OUTPUT_TRANSCRIPT_MAX_BYTES", 1024),
+        ):
+            result = cm.evaluate_mutation(self.root, mutation)
+
+        run.assert_called_once()
+        self.assertTrue(result["output_transcript"]["truncated"])
+        self.assertFalse(result["output_transcript"]["complete"])
+        self.assertEqual(result["status"], "inconclusive")
+        self.assertEqual(target.read_text(encoding="utf-8"), mutation.needle)
 
 
 if __name__ == "__main__":

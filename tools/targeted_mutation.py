@@ -505,12 +505,19 @@ def run_tests(
     tests: tuple[str, ...],
     *,
     full_output: bool = False,
+    unbuffered_output: bool | None = None,
 ) -> tuple[int, str]:
+    env = {**os.environ, "PYTHONPATH": str(workdir), "PYTHONDONTWRITEBYTECODE": "1"}
+    if unbuffered_output is not None:
+        if unbuffered_output:
+            env["PYTHONUNBUFFERED"] = "1"
+        else:
+            env.pop("PYTHONUNBUFFERED", None)
     try:
         completed = subprocess.run(
             [sys.executable, "-m", "unittest", *tests],
             cwd=workdir,
-            env={**os.environ, "PYTHONPATH": str(workdir), "PYTHONDONTWRITEBYTECODE": "1"},
+            env=env,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
