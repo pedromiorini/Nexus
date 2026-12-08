@@ -188,9 +188,12 @@ class RealEpisodicMemory:
         A validação vem antes do atalho de ``limit == 0``: query vazia ou que não
         é ``str`` levanta mesmo com limite zero, em vez de imitar sucesso.
 
-        ``include_current_open`` falso ou ausente devolve só o resultado já
-        validado. Verdadeiro pode acrescentar o episódio aberto corrente.
+        ``include_current_open`` só aceita bool exato, antes da query e do
+        limite. False, ou a ausência do argumento, devolve só o resultado já
+        validado. True pode acrescentar o episódio aberto corrente.
         """
+        if type(include_current_open) is not bool:
+            raise TypeError("include_current_open must be bool")
         if query is not None and not isinstance(query, str):
             raise TypeError("query must be a string")
         if query == "":
