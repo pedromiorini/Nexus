@@ -191,9 +191,14 @@ class RealEpisodicMemory:
         ``include_current_open`` só aceita bool exato, antes da query e do
         limite. False, ou a ausência do argumento, devolve só o resultado já
         validado. True pode acrescentar o episódio aberto corrente.
+
+        ``status`` só aceita ``str``, inclusive subclasse, antes da query e
+        do limite. Outro tipo é TypeError e não chega ao SQL.
         """
         if type(include_current_open) is not bool:
             raise TypeError("include_current_open must be bool")
+        if not isinstance(status, str):
+            raise TypeError("status must be str")
         if query is not None and not isinstance(query, str):
             raise TypeError("query must be a string")
         if query == "":
