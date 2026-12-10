@@ -66,7 +66,7 @@ class GuardMutantContract(unittest.TestCase):
         self.assertEqual(len(legacy), LEGACY_COUNT)
         self.assertTrue(all(m.name not in GUARDS for m in legacy))
         self.assertEqual(hashlib.sha256(_blob(legacy).encode()).hexdigest(), LEGACY_IDENTITY_SHA256)
-        self.assertEqual(len(tm.MUTATIONS), LEGACY_COUNT + len(GUARDS))
+        self.assertEqual(len(tm.MUTATIONS), LEGACY_COUNT + len(GUARDS) + 2)  # + 2 mutantes il_consolidate_*_flag_exact_bool
 
 
 if __name__ == "__main__":
