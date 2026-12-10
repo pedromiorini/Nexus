@@ -248,7 +248,14 @@ class RealIncrementalLearner:
         3. Detectar padrões emergentes
         4. Aplicar decay em memórias não acessadas
         5. Retornar relatório consolidado
+
+        ``run_pattern_detection`` e ``run_decay`` só aceitam bool exato, antes
+        da busca e do contador. Outro tipo é TypeError e não grava aprendizado.
         """
+        if type(run_pattern_detection) is not bool:
+            raise TypeError("run_pattern_detection must be bool")
+        if type(run_decay) is not bool:
+            raise TypeError("run_decay must be bool")
         start_time = time.time()
         self.total_consolidations += 1
 

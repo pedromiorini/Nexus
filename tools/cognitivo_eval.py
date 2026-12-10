@@ -1931,7 +1931,7 @@ def incremental_fingerprint(mod):
     }
 
 
-IL_SOURCE_SHA = "9f20d6d02cee07417b3c2c44ed9e80a8cd3f37b600aa6861670ce81777cd0c48"
+IL_SOURCE_SHA = "400f3668ef832586f7cd7f6a0db924c1416b52b9e7f9682ce9e682f1585a1940"
 IL_BEHAVIOR_SHA = "5b7d701e678dd28a499ed8e52647f6836dfba10f4e0ee4d9a33fa46f0ef3d21a"
 _IL_MARKER = "# MÓDULO 11: INCREMENTAL LEARNER (POST12)\n"
 _IL_END = '            "pattern_registry_size": len(self.pattern_registry),\n        }\n'
