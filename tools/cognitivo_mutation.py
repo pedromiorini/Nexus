@@ -13,6 +13,7 @@ import os
 import queue
 import re
 import shutil
+import subprocess  # nosec B404
 import sys
 import tempfile
 import time
@@ -21,7 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from tools.targeted_mutation import COPY_IGNORE, Mutation, run_tests  # noqa: E402
+from tools.targeted_mutation import COPY_IGNORE, TIMEOUT_SECONDS, Mutation, run_tests  # noqa: E402
 
 REPORT = ROOT / "cognitivo_mutation_report.json"
 EPISODIC = "core/cognitivo/episodic_memory.py"
@@ -547,7 +548,7 @@ MUTATIONS = [
              tests=CF_TESTS),
     Mutation("cf_explicit_kwargs_ignored", COUNTERFACTUAL,
              "situation is not None and intervention is not None",
-             "False  # mutant: ignore explicit API",
+             "False",
              tests=CF_TESTS),
     Mutation("cf_explicit_swaps_sit_inter", COUNTERFACTUAL,
              "sit, inter = situation, intervention",
@@ -2666,6 +2667,102 @@ def preflight_catalog(mutations: list[Mutation], root: Path) -> tuple[str, ...]:
     return tuple(errors)
 
 
+_RAN_LINE = re.compile(r"^Ran ([0-9]+) tests? in [0-9.]+s$", re.M)
+_FAILED_LINE = re.compile(r"^FAILED \(([^)\n]*)\)$", re.M)
+_OK_LINE = re.compile(r"^OK(?: \([^)\n]*\))?$", re.M)
+_COUNT_FIELD = re.compile(
+    r"(expected failures|unexpected successes|failures|errors|skipped)=([0-9]+)"
+)
+_EVENT_HEADER = re.compile(r"^(?:FAIL|ERROR): .*")
+_EVENT_SEPARATOR = re.compile(r"^={70}$", re.M)
+# Crash conhecido do extrator: ValueError "substring not found" com frame neste arquivo.
+_EXTRACTOR_FRAME = 'tools/cognitivo_eval.py"'
+_EXTRACTOR_ERROR = "ValueError: substring not found"
+
+
+def _failure_events(before_summary: str) -> list[str]:
+    """Blocos FAIL:/ERROR: anteriores à linha Ran. Texto depois do resumo não entra."""
+    events = []
+    for chunk in _EVENT_SEPARATOR.split(before_summary)[1:]:
+        body = chunk.lstrip("\n")
+        if _EVENT_HEADER.match(body):
+            events.append(body)
+    return events
+
+
+def _event_kind(event: str) -> str:
+    if "(unittest.loader._FailedTest" in event:
+        return "load"
+    if _EXTRACTOR_ERROR in event and _EXTRACTOR_FRAME in event:
+        return "extractor"
+    return "behavior"
+
+
+def _summary_counts(failed_body: str) -> dict[str, int]:
+    return {key: int(value) for key, value in _COUNT_FIELD.findall(failed_body)}
+
+
+def run_tests_full(workdir: Path, tests: tuple[str, ...]) -> tuple[int, str]:
+    """Como `run_tests`, com a saída integral.
+
+    A cauda de 3000 caracteres perde o resumo quando o processo ainda escreve
+    depois dele. A classificação precisa da saída inteira; o relatório guarda a cauda.
+    """
+    env = {**os.environ, "PYTHONPATH": str(workdir), "PYTHONDONTWRITEBYTECODE": "1"}
+    try:
+        completed = subprocess.run(  # nosec B603
+            [sys.executable, "-m", "unittest", *tests],
+            cwd=workdir,
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            timeout=TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired:
+        return 124, f"timeout após {TIMEOUT_SECONDS}s (resultado inconclusivo)"
+    return completed.returncode, completed.stdout or ""
+
+
+def classify_result(code: object, output: object) -> str:
+    """killed, survived, harness_failure ou inconclusive.
+
+    Não consulta nome, hash ou caminho de interpretador. Timeout, resumo
+    ausente ou duplicado, contagem divergente, só erro de carga e tipo
+    inválido são inconclusive. Crash só do extrator é harness_failure.
+    """
+    if isinstance(code, bool) or not isinstance(code, int) or not isinstance(output, str) or code == 124:
+        return "inconclusive"
+    ran = _RAN_LINE.findall(output)
+    if len(ran) != 1 or int(ran[0]) <= 0:
+        return "inconclusive"
+    ran_at = _RAN_LINE.search(output)
+    before = output[:ran_at.start()]
+    if code == 0:
+        oks = _OK_LINE.findall(output)
+        if len(oks) == 1 and not _FAILED_LINE.search(output):
+            return "survived"
+        return "inconclusive"
+    if code != 1:
+        return "inconclusive"
+    failed = _FAILED_LINE.findall(output)
+    if len(failed) != 1:
+        return "inconclusive"
+    counts = _summary_counts(failed[0])
+    expected = counts.get("failures", 0) + counts.get("errors", 0)
+    if expected < 1:
+        return "inconclusive"
+    events = _failure_events(before)
+    if len(events) != expected:
+        return "inconclusive"
+    kinds = [_event_kind(event) for event in events]
+    if "behavior" in kinds:
+        return "killed"
+    if kinds and all(kind == "extractor" for kind in kinds):
+        return "harness_failure"
+    return "inconclusive"
+
+
 def evaluate_mutation(workdir: Path, m: Mutation) -> dict:
     """Aplica o mutante na cópia `workdir`, roda seus testes e restaura o arquivo."""
     target = workdir / m.target
@@ -2676,17 +2773,17 @@ def evaluate_mutation(workdir: Path, m: Mutation) -> dict:
     target.write_text(original.replace(m.needle, m.replacement, 1), encoding="utf-8")
     started = time.time()
     try:
-        code, output = run_tests(workdir, m.tests)
+        code, output = run_tests_full(workdir, m.tests)
     finally:
         target.write_text(original, encoding="utf-8")
     return {
         "name": m.name,
         "target": m.target,
         "tests": list(m.tests),
-        "status": "killed" if code != 0 else "survived",
+        "status": classify_result(code, output),
         "exit_code": code,
         "duration_seconds": round(time.time() - started, 3),
-        "output_tail": output,
+        "output_tail": output[-3000:],
     }
 
 
@@ -2744,6 +2841,8 @@ def main(argv: list[str] | None = None, *, mutations: list[Mutation] | None = No
         "killed": killed,
         "survived": sum(r["status"] == "survived" for r in results),
         "not_applied": sum(r["status"] == "not_applied" for r in results),
+        "harness_failure": sum(r["status"] == "harness_failure" for r in results),
+        "inconclusive": sum(r["status"] == "inconclusive" for r in results),
     }
     document = {"tool": "nexus-cognitivo-mutation", "mutations": results, "summary": summary}
     if shard is not None:

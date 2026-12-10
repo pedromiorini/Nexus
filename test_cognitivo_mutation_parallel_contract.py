@@ -132,10 +132,14 @@ class EquivalenceAcrossJobs(unittest.TestCase):
         self.assertEqual([r["name"] for r in base[1]], names)
         self.assertEqual(
             {r["name"]: r["status"] for r in base[1]},
-            {"kills-f": "killed", "survives-g": "survived", "syntax-error": "killed",
+            {"kills-f": "killed", "survives-g": "survived", "syntax-error": "inconclusive",
              "kills-f-again": "killed"},
         )
-        self.assertEqual(base[2], {"declared": 4, "killed": 3, "survived": 1, "not_applied": 0})
+        self.assertEqual(
+            base[2],
+            {"declared": 4, "killed": 2, "survived": 1, "not_applied": 0,
+             "harness_failure": 0, "inconclusive": 1},
+        )
         self.assertEqual(base[0], 1)
         for jobs in (3, 8):
             self.assertEqual(runs[jobs], base, jobs)
@@ -226,10 +230,18 @@ class GateIsNotWeakened(unittest.TestCase):
         return code, err, data
 
     def test_all_killed_exits_0(self):
-        cat = [m for m in synthetic_catalog() if m.name in ("kills-f", "syntax-error", "kills-f-again")]
+        behavioral = Mutation(
+            "kills-return", "mod.py", "def f(x):\n    return x + 1\n", "def f(x):\n    return 0\n", TESTS,
+        )
+        cat = [m for m in synthetic_catalog() if m.name in ("kills-f", "kills-f-again")]
+        cat.append(behavioral)
         code, _, data = self.run_main(cat)
         self.assertEqual(code, 0)
-        self.assertEqual(data["summary"], {"declared": 3, "killed": 3, "survived": 0, "not_applied": 0})
+        self.assertEqual(
+            data["summary"],
+            {"declared": 3, "killed": 3, "survived": 0, "not_applied": 0,
+             "harness_failure": 0, "inconclusive": 0},
+        )
 
     def test_survivor_exits_1(self):
         cat = [m for m in synthetic_catalog() if m.name in ("kills-f", "survives-g")]
@@ -243,13 +255,13 @@ class GateIsNotWeakened(unittest.TestCase):
         self.assertIn("Baseline failed before mutation", str(err))
         self.assertIsNone(data)
 
-    def test_timeout_still_counts_as_killed(self):
+    def test_timeout_is_inconclusive(self):
         with Project() as p, mock.patch(
-            "tools.targeted_mutation.subprocess.run",
+            "tools.cognitivo_mutation.subprocess.run",
             side_effect=subprocess.TimeoutExpired("x", 1),
         ) as run:
             res = cm.evaluate_mutation(p.root, synthetic_catalog()[0])
-        self.assertEqual((res["status"], res["exit_code"]), ("killed", 124))
+        self.assertEqual((res["status"], res["exit_code"]), ("inconclusive", 124))
         self.assertTrue(run.called)
 
     def test_catalog_and_timeout_are_untouched(self):
