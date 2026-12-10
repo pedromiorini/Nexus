@@ -136,7 +136,7 @@ class ShardedRunsAreEquivalent(unittest.TestCase):
         merged.sort(key=lambda r: order[r["name"]])
         self.assertEqual(norm(merged), norm(whole["mutations"]))
         self.assertEqual(code, 1)
-        self.assertEqual(codes, [0, 1, 0, 0])  # só a fatia 2 contém um mutante sobrevivente
+        self.assertEqual(codes, [0, 1, 1, 0])  # fatia 2 sobrevive; fatia 3 é inconclusiva
 
     def test_one_of_one_matches_unsharded(self):
         code, whole = self.run_main(["--jobs", "2"])
