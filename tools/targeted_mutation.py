@@ -47,6 +47,7 @@ TEMPORAL_SNAPSHOT_FLAG = ("test_temporal_snapshot_flag_contract.py",)
 RECOVERY_EXPORT_FLAG = ("test_recovery_diagnostics_flag_contract.py",)
 EPISODIC_OPEN_FLAG = ("test_episodic_open_flag_contract.py",)
 EPISODIC_STATUS_TYPE = ("test_episodic_status_type_contract.py",)
+INCREMENTAL_FLAG = ("test_incremental_flag_bool_contract.py",)
 COPY_IGNORE = shutil.ignore_patterns(
     ".git", "__pycache__", ".venv", "venv", ".hypothesis", ".ruff_cache", ".mypy_cache",
     "*.sqlite3", "*.db", ".coverage*", "coverage.xml", "targeted_mutation_report.json",
@@ -563,6 +564,24 @@ MUTATIONS = [
         "        if query is not None and not isinstance(query, str):",
         "        if query is not None and not isinstance(query, str):",
         tests=EPISODIC_STATUS_TYPE,
+    ),
+    Mutation(
+        "il_consolidate_pattern_flag_exact_bool",
+        "core/cognitivo/incremental_learner.py",
+        "        if type(run_pattern_detection) is not bool:\n"
+        "            raise TypeError(\"run_pattern_detection must be bool\")\n"
+        "        if type(run_decay) is not bool:",
+        "        if type(run_decay) is not bool:",
+        tests=INCREMENTAL_FLAG,
+    ),
+    Mutation(
+        "il_consolidate_decay_flag_exact_bool",
+        "core/cognitivo/incremental_learner.py",
+        "        if type(run_decay) is not bool:\n"
+        "            raise TypeError(\"run_decay must be bool\")\n"
+        "        start_time = time.time()",
+        "        start_time = time.time()",
+        tests=INCREMENTAL_FLAG,
     ),
 ]
 
