@@ -42,6 +42,11 @@ TOOL_CACHE_HIT = ("test_tool_cache_hit_contract.py",)
 MEMORY_SQL = ("test_memory_sql_contract.py",)
 EPISODIC_SEARCH_LIMIT = ("test_episodic_memory_search_limits_contract.py",)
 DASHBOARD_NUMBERS = ("test_recovery_diagnostics_contract.py",)
+DEFERRED_SNAPSHOT_FLAG = ("test_deferred_snapshot_flag_contract.py",)
+TEMPORAL_SNAPSHOT_FLAG = ("test_temporal_snapshot_flag_contract.py",)
+RECOVERY_EXPORT_FLAG = ("test_recovery_diagnostics_flag_contract.py",)
+EPISODIC_OPEN_FLAG = ("test_episodic_open_flag_contract.py",)
+EPISODIC_STATUS_TYPE = ("test_episodic_status_type_contract.py",)
 COPY_IGNORE = shutil.ignore_patterns(
     ".git", "__pycache__", ".venv", "venv", ".hypothesis", ".ruff_cache", ".mypy_cache",
     "*.sqlite3", "*.db", ".coverage*", "coverage.xml", "targeted_mutation_report.json",
@@ -496,6 +501,68 @@ MUTATIONS = [
         "        if include_current_open is not True:\n            return found",
         "        if True:\n            return found",
         tests=("test_episodic_b2b_open_current_contract.py",),
+    ),
+    Mutation(
+        "queue_export_snapshot_flag_exact_bool",
+        "core/deferred_task_queue.py",
+        "        \"\"\"Exporta somente tarefas pendentes; nenhum processamento é disparado.\"\"\"\n"
+        "        if type(as_json) is not bool:\n"
+        "            raise TypeError(\"as_json deve ser bool\")\n"
+        "        with self._lock:",
+        "        \"\"\"Exporta somente tarefas pendentes; nenhum processamento é disparado.\"\"\"\n"
+        "        with self._lock:",
+        tests=DEFERRED_SNAPSHOT_FLAG,
+    ),
+    Mutation(
+        "queue_restore_snapshot_flag_exact_bool",
+        "core/deferred_task_queue.py",
+        "        \"\"\"Valida o snapshot inteiro e restaura-o atomicamente, sem invalidar tarefas em voo.\"\"\"\n"
+        "        if type(replace) is not bool:\n"
+        "            raise TypeError(\"replace deve ser bool\")\n"
+        "        payload = copy.deepcopy(self._decode_snapshot(snapshot))",
+        "        \"\"\"Valida o snapshot inteiro e restaura-o atomicamente, sem invalidar tarefas em voo.\"\"\"\n"
+        "        payload = copy.deepcopy(self._decode_snapshot(snapshot))",
+        tests=DEFERRED_SNAPSHOT_FLAG,
+    ),
+    Mutation(
+        "temporal_export_snapshot_flag_exact_bool",
+        "core/temporal_facts.py",
+        "    def export_snapshot(self, as_json: bool = False) -> Union[Dict[str, Any], str]:\n"
+        "        if type(as_json) is not bool:\n"
+        "            raise TypeError(\"as_json deve ser bool\")\n"
+        "        with self._lock:",
+        "    def export_snapshot(self, as_json: bool = False) -> Union[Dict[str, Any], str]:\n"
+        "        with self._lock:",
+        tests=TEMPORAL_SNAPSHOT_FLAG,
+    ),
+    Mutation(
+        "vita_recovery_export_flag_exact_bool",
+        "vita/nexus_constitutional_bridge_v3.py",
+        "        \"\"\"Exporta um snapshot versionado para consumidores externos de observabilidade.\"\"\"\n"
+        "        if type(as_json) is not bool:\n"
+        "            raise TypeError(\"as_json deve ser bool\")\n"
+        "        payload = {",
+        "        \"\"\"Exporta um snapshot versionado para consumidores externos de observabilidade.\"\"\"\n"
+        "        payload = {",
+        tests=RECOVERY_EXPORT_FLAG,
+    ),
+    Mutation(
+        "episodic_search_include_current_open_exact_bool",
+        "core/cognitivo/episodic_memory.py",
+        "        if type(include_current_open) is not bool:\n"
+        "            raise TypeError(\"include_current_open must be bool\")\n"
+        "        if not isinstance(status, str):",
+        "        if not isinstance(status, str):",
+        tests=EPISODIC_OPEN_FLAG,
+    ),
+    Mutation(
+        "episodic_search_status_must_be_str",
+        "core/cognitivo/episodic_memory.py",
+        "        if not isinstance(status, str):\n"
+        "            raise TypeError(\"status must be str\")\n"
+        "        if query is not None and not isinstance(query, str):",
+        "        if query is not None and not isinstance(query, str):",
+        tests=EPISODIC_STATUS_TYPE,
     ),
 ]
 
