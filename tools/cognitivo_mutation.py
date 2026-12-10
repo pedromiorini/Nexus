@@ -13,7 +13,7 @@ import os
 import queue
 import re
 import shutil
-import subprocess
+import subprocess  # nosec B404
 import sys
 import tempfile
 import time
@@ -2710,7 +2710,7 @@ def run_tests_full(workdir: Path, tests: tuple[str, ...]) -> tuple[int, str]:
     """
     env = {**os.environ, "PYTHONPATH": str(workdir), "PYTHONDONTWRITEBYTECODE": "1"}
     try:
-        completed = subprocess.run(
+        completed = subprocess.run(  # nosec B603
             [sys.executable, "-m", "unittest", *tests],
             cwd=workdir,
             env=env,
