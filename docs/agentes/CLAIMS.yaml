@@ -1,4 +1,14 @@
 # Claims (leases): vivem só no branch do PR aberto; o último commit do PR remove o claim antes do merge (§9C.3, v3.4.2).
 # Dois claims ativos não podem cobrir o mesmo arquivo. Prazo máximo recomendado: 72 h.
 schema_version: 1
-claims: []
+claims:
+  - agente: grok-bot
+    tarefa: "start_episode recusa título, gatilho e importância inválidos; auto_log só aceita bool exato"
+    arquivos:
+      - core/cognitivo/episodic_memory.py
+      - test_episodic_start_boundary_contract.py
+      - docs/agentes/EVOLUCAO_2026-12-11.md
+      - docs/agentes/CLAIMS.yaml
+      - AUDIT_REALITY_REPORT.md
+      - audit_reality.json
+    expira_em: "2026-12-14T06:00:00+00:00"
