@@ -4,6 +4,7 @@ Extração strangler: o código abaixo foi movido sem alteração de comportamen
 core.constitutional_brain reexporta Episode e RealEpisodicMemory no ponto original.
 """
 
+import math
 import re
 import sqlite3
 import threading
@@ -110,7 +111,25 @@ class RealEpisodicMemory:
 
     def start_episode(self, title: str, trigger_query: Optional[str] = None,
                      importance: float = 0.6, auto_log: bool = True) -> str:
-        """Iniciar episódio"""
+        """Abre um episódio.
+
+        ``title`` só aceita ``str``, inclusive subclasse. ``trigger_query``
+        aceita ``None`` ou ``str``. ``importance`` aceita ``int`` ou ``float``
+        finito e recusa ``bool``, NaN e infinito; o inteiro segue inteiro até
+        o sqlite. ``auto_log`` só aceita bool exato. Outro valor é erro antes
+        do INSERT. ``True`` e ``False`` em ``auto_log`` ainda não gravam no
+        ``constitutional_log``.
+        """
+        if not isinstance(title, str):
+            raise TypeError("title must be str")
+        if trigger_query is not None and not isinstance(trigger_query, str):
+            raise TypeError("trigger_query must be str or None")
+        if isinstance(importance, bool) or not isinstance(importance, (int, float)):
+            raise TypeError("importance must be a finite number")
+        if isinstance(importance, float) and not math.isfinite(importance):
+            raise ValueError("importance must be a finite number")
+        if type(auto_log) is not bool:
+            raise TypeError("auto_log must be bool")
         episode_id = str(uuid.uuid4())
         ts = time.time()
 
@@ -132,7 +151,13 @@ class RealEpisodicMemory:
         return episode_id
 
     def close_episode(self, episode_id: Optional[str] = None, auto_log: bool = True):
-        """Fechar episódio"""
+        """Fecha um episódio.
+
+        ``auto_log`` só aceita bool exato, antes de resolver o id e antes do
+        UPDATE. ``True`` e ``False`` ainda não gravam no ``constitutional_log``.
+        """
+        if type(auto_log) is not bool:
+            raise TypeError("auto_log must be bool")
         with self.db_lock:
             if episode_id is None:
                 episode_id = self.current_episode_id
