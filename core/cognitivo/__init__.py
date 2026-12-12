@@ -5,6 +5,7 @@ from core.cognitivo.analogical_reasoning import (
     AnalogySituation,
     RealAnalogicalReasoningSystem,
 )
+from core.cognitivo.belief_tracker import BeliefTracker, BeliefUpdate, MentalState
 from core.cognitivo.attention import (
     AttentionShift,
     AttentionalFocus,
@@ -62,6 +63,8 @@ from core.cognitivo.working_memory import (
 __all__ = [
     "AnalogyMapping",
     "AnalogySituation",
+    "BeliefTracker",
+    "BeliefUpdate",
     "AttentionShift",
     "AttentionalFocus",
     "AttentionalSpotlight",
@@ -77,6 +80,7 @@ __all__ = [
     "LearningEvent",
     "MentalScenario",
     "MentalSimulationResult",
+    "MentalState",
     "PhonologicalLoop",
     "ProspectiveMemory",
     "RealAnalogicalReasoningSystem",
