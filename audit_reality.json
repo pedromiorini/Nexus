@@ -6,7 +6,7 @@
     "extracted_modules": [
       {
         "path": "core/cognitivo/__init__.py",
-        "lines": 101,
+        "lines": 105,
         "classes": 0,
         "functions": 0
       },
@@ -27,6 +27,12 @@
         "lines": 508,
         "classes": 7,
         "functions": 24
+      },
+      {
+        "path": "core/cognitivo/belief_tracker.py",
+        "lines": 154,
+        "classes": 3,
+        "functions": 7
       },
       {
         "path": "core/cognitivo/causal_world_model.py",
@@ -125,9 +131,9 @@
         "functions": 16
       }
     ],
-    "core_lines": 23011,
-    "classes": 210,
-    "functions": 690,
+    "core_lines": 22873,
+    "classes": 207,
+    "functions": 683,
     "pass_only_functions": [],
     "constant_return_functions": [
       {
