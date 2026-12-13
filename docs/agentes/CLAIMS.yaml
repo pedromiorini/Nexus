@@ -1,10 +1,4 @@
 # Claims (leases): vivem só no branch do PR aberto; o último commit do PR remove o claim antes do merge (§9C.3, v3.4.2).
 # Dois claims ativos não podem cobrir o mesmo arquivo. Prazo máximo recomendado: 72 h.
 schema_version: 1
-claims:
-  - agente: axis
-    tarefa: Corrigir afirmações desatualizadas sobre autorização em NEXUS_EVIDENCE.md e NEXUS_ROADMAP.md
-    arquivos:
-      - NEXUS_EVIDENCE.md
-      - NEXUS_ROADMAP.md
-    expira_em: "2026-12-13T18:00:00-03:00"
+claims: []
