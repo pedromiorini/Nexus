@@ -91,6 +91,22 @@ def raised_frames(exc_type, fn):
     raise AssertionError(f"{exc_type.__name__} não foi levantado")
 
 
+def source_line_for(method, fragment):
+    """Localiza uma expressão única dentro do método, sem fixar a linha do arquivo."""
+    lines, first_line = inspect.getsourcelines(method)
+    matches = [
+        first_line + offset
+        for offset, line in enumerate(lines)
+        if fragment in line
+    ]
+    if len(matches) != 1:
+        raise AssertionError(
+            f"esperava uma ocorrência de {fragment!r} em {method.__qualname__}, "
+            f"encontrei {len(matches)}"
+        )
+    return matches[0]
+
+
 class EpisodicRecorder:
     """Registrador do harness H. search_episodes devolve [] salvo substituição."""
 
@@ -447,7 +463,14 @@ class C9InvalidInputPropagates(unittest.TestCase):
                 caught, frames = raised_frames(TypeError, lambda: router.route(prompt, {}))
                 self.assertIn(type_name, str(caught))
                 self.assertIn("not subscriptable", str(caught))
-                self.assertIn(("constitutional_brain.py", 9905, "_route"), frames)
+                self.assertIn(
+                    (
+                        "constitutional_brain.py",
+                        source_line_for(brain.CentralRouter._route, "prompt[:50]"),
+                        "_route",
+                    ),
+                    frames,
+                )
                 self.assertEqual(recorder.calls, [])
 
     def test_bytes_and_list_raise_inside_the_ethics_check(self):
@@ -460,14 +483,34 @@ class C9InvalidInputPropagates(unittest.TestCase):
                 router, recorder = harness_h()
                 caught, frames = raised_frames(exc_type, lambda: router.route(prompt, {}))
                 self.assertEqual(str(caught), message)
-                self.assertIn(("constitutional_brain.py", 9370, "pre_execution_check"), frames)
+                self.assertIn(
+                    (
+                        "constitutional_brain.py",
+                        source_line_for(
+                            brain.EthicsGuard.pre_execution_check,
+                            "if any(kw in prompt.lower() for kw in expansion_keywords):",
+                        ),
+                        "pre_execution_check",
+                    ),
+                    frames,
+                )
                 self.assertEqual(recorder.calls, [])
 
     def test_non_dict_context_raises_before_the_search(self):
         router, recorder = harness_h()
         caught, frames = raised_frames(ValueError, lambda: router.route("ping", ["nope"]))
         self.assertEqual(str(caught), "context must be a dictionary")
-        self.assertIn(("constitutional_brain.py", 9897, "_route"), frames)
+        self.assertIn(
+            (
+                "constitutional_brain.py",
+                source_line_for(
+                    brain.CentralRouter._route,
+                    'raise ValueError("context must be a dictionary")',
+                ),
+                "_route",
+            ),
+            frames,
+        )
         self.assertEqual(recorder.calls, [])
 
 
