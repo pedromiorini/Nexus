@@ -7,6 +7,14 @@ tests: CURRENT_TESTS
 bandit_low: 139
 -->
 
+## Rodada — extração do log imutável e retarget de mutantes — 2026-12-13
+
+- **Base/branch/commit:** `main`/merge-base `a36beba496118d81ccd792a92bc914314c3b26c2`; branch `prep/immutable-log-extraction-prereg-20261213`; head `a1432019dff6be59bcafed1d0ba7ee856d8df0f8`. PR #260 permanece aberta em draft: https://github.com/pedromiorini/Nexus/pull/260.
+- **Mudança:** extração move-only de `LogEntry` e `RealImmutableLog` para `core/immutable_log.py`, com reexports por `core.constitutional_brain`; seis mutantes de log retargetados para o módulo extraído e fingerprints dos prefixos de 100 e 94 mutantes atualizados.
+- **Validação do head `a143201`:** o relatório `/tmp/nexus-pr260-targeted-mutation-report.json` registrou 102/102 mutantes mortos, sem sobreviventes ou `not_applied`; todos os seis de log foram mortos. Os testes focados após o retarget passaram 52/52; Ruff, `py_compile`, `git diff --check` e a checagem de pins ativos passaram. `gh pr checks 260 --repo pedromiorini/Nexus` retornou 8 checks bem-sucedidos. A suíte integral não foi rerodada depois do retarget.
+- **Revisão:** revisões de integração independentes não encontraram defeito na extração; os contratos focados também passaram nas leituras locais. `LogEntry.__module__` muda para `core.immutable_log`; compatibilidade de pickle com versões anteriores não foi testada e não há uso interno/contrato de serialização encontrado.
+- **Relatórios gerados e sequência:** #260 altera `AUDIT_REALITY_REPORT.md` e `audit_reality.json`; os arquivos atuais refletem a extração sobre a base `a36beba`. A PR #256 também altera esses relatórios, mas está aberta em draft, baseada em `e0cf622` e `CONFLICTING` com o `main` atual. Para evitar artefatos derivados de bases distintas, resolver e atualizar a #256 contra o `main` atual e regenerar/verificar os dois relatórios; após essa mudança entrar na base, atualizar a #260, regenerar os relatórios na árvore combinada e rerodar os checks pertinentes. Não alterar a #256 nem tirar a #260 de draft sem nova autorização; a #260 continua draft enquanto essa sequência estiver pendente.
+
 ## Rodada — persistência SQLite append-only do `TemporalFactStore` — 2026-12-06
 
 - **Base/branch:** `origin/main=8e6792fefb9baa5e946b15c8597577d574092b1f`; branch isolada `feat/temporal-sqlite-ledger-20261206`. O `HEAD` durante as verificações locais era a base exata; não houve rebase nem alteração de `main`. A candidata não foi integrada. O bloco `NEXUS-CURRENT-STATE` foi preservado; os resultados abaixo são locais e não alegam CI hospedada nem número literal de testes.

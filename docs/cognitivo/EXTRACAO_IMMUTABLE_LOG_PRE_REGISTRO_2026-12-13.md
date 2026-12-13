@@ -1,7 +1,7 @@
 # Pré-registro — extração move-only de `RealImmutableLog`
 
 - Data: 2026-12-13 (America/Sao_Paulo)
-- Status: pré-registro local; RED e GREEN registrados ao final; sem stage, commit ou publicação.
+- Status: pré-registro e resultados RED/GREEN registrados; PR #260 aberta em draft; atualização de integração ao final.
 - Base: `a36beba496118d81ccd792a92bc914314c3b26c2` (`origin/main` local; merge-base confirmado).
 - Branch isolada: `prep/immutable-log-extraction-prereg-20261213`.
 - Worktree: `/workspace/Nexus-immutable-log-extraction-prereg-20261213`.
@@ -95,4 +95,13 @@ A autorização posterior foi limitada à execução local do escopo move-only a
 - A suíte registrou dependências opcionais ausentes (`psutil`, FAISS/SentenceTransformers) e usou os fallbacks previstos; os skips e expected failures foram reportados separadamente, não tratados como aprovações.
 - Revisão independente somente leitura: sem achados de compatibilidade ou fidelidade move-only; confirmou identidade do reexport, isolamento de import, pins e relatórios. A classe extraída passa a expor `__module__ == "core.immutable_log"`, conforme o contrato novo.
 
-O resultado permanece apenas na worktree local desta branch, sem arquivos preparados no índice Git, commit ou publicação.
+No checkpoint GREEN, o resultado estava apenas na worktree local, sem arquivos preparados no índice Git, commit ou publicação; o estado posterior está registrado abaixo.
+
+## Atualização de publicação e integração (2026-12-13 13:51 BRT)
+
+- O retarget dos seis mutantes e os dois fingerprints necessários foram commitados em `a1432019dff6be59bcafed1d0ba7ee856d8df0f8`, na branch `prep/immutable-log-extraction-prereg-20261213`, sobre `main` `a36beba496118d81ccd792a92bc914314c3b26c2`.
+- A draft PR #260 está aberta em https://github.com/pedromiorini/Nexus/pull/260; no head `a143201`, os oito checks hospedados passaram. A PR permanece em draft.
+- O gate isolado de mutação registrou 102/102 mortos, zero sobreviventes e zero não aplicados; os seis mutantes de log foram mortos em `core/immutable_log.py`. Após o retarget, os 52 testes focados passaram; Ruff, `py_compile`, `git diff --check` e a checagem de pins ativos também passaram. O relatório local do gate está em `/tmp/nexus-pr260-targeted-mutation-report.json`.
+- A suíte integral não foi rerodada após o retarget. O resultado integral anterior registrado acima não deve ser interpretado como execução no head `a143201`.
+- Revisões de integração não encontraram defeito na extração. A compatibilidade de pickle entre versões não foi testada; `LogEntry.__module__` agora é `core.immutable_log`, então objetos pickled por essa versão podem não ser carregados por versões anteriores sem esse módulo. Não foi encontrado uso interno nem contrato de serialização dessa classe.
+- Coordenação dos relatórios: a PR #256 (`6856abec007fde621f76801dd74f0e5445c3ee99`, base antiga `e0cf622e2f9d74046ce1857ad4fa2daea5f05ef9`) está aberta em draft e conflita com o `main` atual `a36beba`; ela também altera `AUDIT_REALITY_REPORT.md` e `audit_reality.json`. Os relatórios deste head da #260 refletem a extração, mas não a mudança da #256. Sequência recomendada: resolver a #256 contra a base atual e regenerar/verificar os dois relatórios nessa árvore; depois que a mudança entrar na base, atualizar a #260 para essa base, regenerar os relatórios sobre a árvore combinada, conferir que estão limpos e rerodar os checks pertinentes. Nenhuma alteração foi feita na #256, e a #260 deve continuar em draft até essa sequência ser resolvida.
