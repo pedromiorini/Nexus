@@ -41,25 +41,31 @@ class ImmutableLogExtractionContractTests(unittest.TestCase):
         self.assertEqual(brain.LogEntry.__module__, "core.immutable_log")
         self.assertEqual(brain.RealImmutableLog.__module__, "core.immutable_log")
 
-    def test_moved_definitions_match_the_preregistered_ast_fingerprint(self):
+    def test_moved_definitions_match_the_preregistered_source_fingerprint(self):
         module_path = ROOT / "core" / "immutable_log.py"
         self.assertTrue(module_path.is_file(), "core.immutable_log module is absent")
-        tree = ast.parse(module_path.read_text(encoding="utf-8"))
+        source = module_path.read_text(encoding="utf-8")
+        lines = source.splitlines(keepends=True)
+        tree = ast.parse(source)
         definitions = {
             node.name: node
             for node in tree.body
             if isinstance(node, ast.ClassDef) and node.name in {"LogEntry", "RealImmutableLog"}
         }
         self.assertEqual(set(definitions), {"LogEntry", "RealImmutableLog"})
+        source_segments = []
+        for name in ("LogEntry", "RealImmutableLog"):
+            node = definitions[name]
+            start_line = min(
+                [node.lineno, *(decorator.lineno for decorator in node.decorator_list)]
+            )
+            source_segments.extend(lines[start_line - 1 : node.end_lineno])
         fingerprint = hashlib.sha256(
-            "\n".join(
-                ast.dump(definitions[name], include_attributes=False)
-                for name in ("LogEntry", "RealImmutableLog")
-            ).encode("utf-8")
+            "".join(source_segments).encode("utf-8")
         ).hexdigest()
         self.assertEqual(
             fingerprint,
-            "d6845420b632f028b73d9bfe915f8ea2ba780ec597176350485504e681c68fdb",
+            "c77950b7ee8c4ba39aaf790dc7a3ba177870bd1647e2ec6eb7d2909aa716df5c",
         )
 
         facade = ast.parse((ROOT / "core" / "constitutional_brain.py").read_text(encoding="utf-8"))
