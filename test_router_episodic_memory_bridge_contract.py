@@ -262,9 +262,12 @@ class C1PackageReexport(unittest.TestCase):
         with self.assertRaises(ImportError):
             from core.cognitivo import RealEpisodicMemory as _reexported  # noqa: F401
         source = (ROOT / "core/constitutional_brain.py").read_text(encoding="utf-8").splitlines()
-        self.assertIn(
-            "from core.cognitivo.episodic_memory import Episode, RealEpisodicMemory",
-            source[2033],
+        episodic_import = "from core.cognitivo.episodic_memory import Episode, RealEpisodicMemory"
+        matches = [line.strip() for line in source if line.strip().startswith(episodic_import)]
+        self.assertEqual(len(matches), 1, f"expected one exact episodic import, found {matches!r}")
+        self.assertEqual(
+            matches[0],
+            episodic_import + "  # noqa: E402,F401  (strangler: extraído, reexportado aqui)",
         )
         package = (ROOT / "core/cognitivo/__init__.py").read_text(encoding="utf-8")
         self.assertNotIn("episodic_memory", package)

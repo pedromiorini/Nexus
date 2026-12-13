@@ -140,7 +140,7 @@ BASELINE_N9 = {
     'test_router_budget_swarm_contract.py': '2831d054bb74554db1fabf28870becaf59935e677f07db2f6564d76c1d2f7824',
     'test_router_decision_cycle_bridge_contract.py': '3f0943afdc640b7d267f17b3aaa76d33ac4da0a5402721f6220277e72cc53533',
     'test_router_decision_cycle_bridge_red_contract.py': '29c798684be56339b3474662411685dbb1a54c3cc633ccdded6aadda73b2d290',
-    'test_router_episodic_memory_bridge_contract.py': '7c041b36506ef68702ce028662f9494e4343e189569ccf7fadce01b1eaa0aa9c',
+    'test_router_episodic_memory_bridge_contract.py': '0017b79228ea3999f20669313e83651b9d94ecb8e4f61e43578edb5b28201805',
     'test_router_episodic_memory_bridge_e1_e6_red_contract.py': '0a5324cb32e88199310f32c963803127fea9456b035308f08f98eaa133c968c1',
     'test_router_fail_closed_contract.py': '9035b90cf3bd50a68eb029c17d5c517d703751b21a930bf715a1a53a3339062e',
     'test_router_review_addendum_contract.py': 'a58a055290d515f4e208289e598e0354ed90668a4fba891887442c1b0f0c6b98',
