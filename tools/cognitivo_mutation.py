@@ -999,30 +999,28 @@ MUTATIONS = [
              "FutureEvent = type(\"FutureEvent\", (_FutureEvent,), {})\n",
              tests=EF_TESTS),
     Mutation("ef_package_stops_reexporting", "core/cognitivo/__init__.py",
-             "from core.cognitivo.episodic_future_thinking import (\n"
-             "    FutureEvent,\n"
-             "    ProspectiveMemory,\n"
-             "    RealEpisodicFutureThinkingSystem,\n"
-             ")\n",
-             "from core.cognitivo.episodic_future_thinking import (\n"
-             "    FutureEvent,\n"
-             "    ProspectiveMemory,\n"
-             "    RealEpisodicFutureThinkingSystem as _RealEpisodicFutureThinkingSystem,\n"
-             ")\n"
-             "RealEpisodicFutureThinkingSystem = type(\"RealEpisodicFutureThinkingSystem\", (_RealEpisodicFutureThinkingSystem,), {})\n",
+             "    \"episodic_future_thinking\": (\n"
+             "        \"FutureEvent\",\n"
+             "        \"ProspectiveMemory\",\n"
+             "        \"RealEpisodicFutureThinkingSystem\",\n"
+             "    ),\n",
+             "    \"episodic_future_thinking\": (\n"
+             "        \"FutureEvent\",\n"
+             "        \"ProspectiveMemory\",\n"
+             "        \"RealEpisodicFutureThinkingSystem__mutated\",\n"
+             "    ),\n",
              tests=EF_TESTS),
     Mutation("il_package_stops_reexporting", "core/cognitivo/__init__.py",
-             "from core.cognitivo.incremental_learner import (\n"
-             "    ConsolidationReport,\n"
-             "    LearningEvent,\n"
-             "    RealIncrementalLearner,\n"
-             ")\n",
-             "from core.cognitivo.incremental_learner import (\n"
-             "    ConsolidationReport,\n"
-             "    LearningEvent,\n"
-             "    RealIncrementalLearner as _RealIncrementalLearner,\n"
-             ")\n"
-             "RealIncrementalLearner = type(\"RealIncrementalLearner\", (_RealIncrementalLearner,), {})\n",
+             "    \"incremental_learner\": (\n"
+             "        \"ConsolidationReport\",\n"
+             "        \"LearningEvent\",\n"
+             "        \"RealIncrementalLearner\",\n"
+             "    ),\n",
+             "    \"incremental_learner\": (\n"
+             "        \"ConsolidationReport\",\n"
+             "        \"LearningEvent\",\n"
+             "        \"RealIncrementalLearner__mutated\",\n"
+             "    ),\n",
              tests=IL_TESTS),
     Mutation('ms_move_substring_dropped', MS, 'if "move" in action.lower():\n            next_state["position"]', 'if False:\n            next_state["position"]', tests=MS_TESTS),
     Mutation('ms_move_adds_two', MS, 'next_state.get("position", 0) + 1', 'next_state.get("position", 0) + 2', tests=MS_TESTS),
@@ -1091,17 +1089,16 @@ MUTATIONS = [
              "RealMentalSimulationSystem = type(\"RealMentalSimulationSystem\", (_RealMentalSimulationSystem,), {})\n",
              tests=MS_TESTS),
     Mutation("ms_package_stops_reexporting", "core/cognitivo/__init__.py",
-             "from core.cognitivo.mental_simulation import (\n"
-             "    MentalScenario,\n"
-             "    MentalSimulationResult,\n"
-             "    RealMentalSimulationSystem,\n"
-             ")\n",
-             "from core.cognitivo.mental_simulation import (\n"
-             "    MentalScenario,\n"
-             "    MentalSimulationResult,\n"
-             "    RealMentalSimulationSystem as _RealMentalSimulationSystem,\n"
-             ")\n"
-             "RealMentalSimulationSystem = type(\"RealMentalSimulationSystem\", (_RealMentalSimulationSystem,), {})\n",
+             "    \"mental_simulation\": (\n"
+             "        \"MentalScenario\",\n"
+             "        \"MentalSimulationResult\",\n"
+             "        \"RealMentalSimulationSystem\",\n"
+             "    ),\n",
+             "    \"mental_simulation\": (\n"
+             "        \"MentalScenario\",\n"
+             "        \"MentalSimulationResult\",\n"
+             "        \"RealMentalSimulationSystem__mutated\",\n"
+             "    ),\n",
              tests=MS_TESTS),
     Mutation('ar_same_domain_not_skipped', AR, 'if source.domain == target_domain:\n                continue', 'if False:\n                continue', tests=AR_TESTS),
     Mutation('ar_domain_case_insensitive', AR, 'if source.domain == target_domain:', 'if source.domain.lower() == target_domain.lower():', tests=AR_TESTS),
@@ -1167,17 +1164,16 @@ MUTATIONS = [
              "RealAnalogicalReasoningSystem = type(\"RealAnalogicalReasoningSystem\", (_RealAnalogicalReasoningSystem,), {})\n",
              tests=AR_TESTS),
     Mutation("ar_package_stops_reexporting", "core/cognitivo/__init__.py",
-             "from core.cognitivo.analogical_reasoning import (\n"
-             "    AnalogyMapping,\n"
-             "    AnalogySituation,\n"
-             "    RealAnalogicalReasoningSystem,\n"
-             ")\n",
-             "from core.cognitivo.analogical_reasoning import (\n"
-             "    AnalogyMapping,\n"
-             "    AnalogySituation,\n"
-             "    RealAnalogicalReasoningSystem as _RealAnalogicalReasoningSystem,\n"
-             ")\n"
-             "RealAnalogicalReasoningSystem = type(\"RealAnalogicalReasoningSystem\", (_RealAnalogicalReasoningSystem,), {})\n",
+             "    \"analogical_reasoning\": (\n"
+             "        \"AnalogyMapping\",\n"
+             "        \"AnalogySituation\",\n"
+             "        \"RealAnalogicalReasoningSystem\",\n"
+             "    ),\n",
+             "    \"analogical_reasoning\": (\n"
+             "        \"AnalogyMapping\",\n"
+             "        \"AnalogySituation\",\n"
+             "        \"RealAnalogicalReasoningSystem__mutated\",\n"
+             "    ),\n",
              tests=AR_TESTS),
     Mutation('cm_dimension_dropped', CM, '            "social"       # Contexto social\n', '            # Contexto social\n', tests=CM_TESTS),
     Mutation('cm_dimension_order_swapped', CM, '"location",    # Onde\n            "time",        # Quando', '"time",        # Quando\n            "location",    # Onde', tests=CM_TESTS),
@@ -1268,19 +1264,18 @@ MUTATIONS = [
              "RealContextualMemorySystem = type(\"RealContextualMemorySystem\", (_RealContextualMemorySystem,), {})\n",
              tests=CM_TESTS),
     Mutation("cm_package_stops_reexporting", "core/cognitivo/__init__.py",
-             "from core.cognitivo.contextual_memory import (\n"
-             "    ContextEncoder,\n"
-             "    ContextMatch,\n"
-             "    ContextualMemory,\n"
-             "    RealContextualMemorySystem,\n"
-             ")\n",
-             "from core.cognitivo.contextual_memory import (\n"
-             "    ContextEncoder,\n"
-             "    ContextMatch,\n"
-             "    ContextualMemory,\n"
-             "    RealContextualMemorySystem as _RealContextualMemorySystem,\n"
-             ")\n"
-             "RealContextualMemorySystem = type(\"RealContextualMemorySystem\", (_RealContextualMemorySystem,), {})\n",
+             "    \"contextual_memory\": (\n"
+             "        \"ContextEncoder\",\n"
+             "        \"ContextMatch\",\n"
+             "        \"ContextualMemory\",\n"
+             "        \"RealContextualMemorySystem\",\n"
+             "    ),\n",
+             "    \"contextual_memory\": (\n"
+             "        \"ContextEncoder\",\n"
+             "        \"ContextMatch\",\n"
+             "        \"ContextualMemory\",\n"
+             "        \"RealContextualMemorySystem__mutated\",\n"
+             "    ),\n",
              tests=CM_TESTS),
     Mutation('ew_valence_default_changed', EW, "emotional_context.get('valence', 0.0)", "emotional_context.get('valence', 0.1)", tests=EW_TESTS),
     Mutation('ew_arousal_default_changed', EW, "emotional_context.get('arousal', 0.0)", "emotional_context.get('arousal', 0.1)", tests=EW_TESTS),
@@ -1385,15 +1380,14 @@ MUTATIONS = [
              "RealEmotionalMemoryWeighting = type(\"RealEmotionalMemoryWeighting\", (_RealEmotionalMemoryWeighting,), {})\n",
              tests=EW_TESTS),
     Mutation("ew_package_stops_reexporting", "core/cognitivo/__init__.py",
-             "from core.cognitivo.emotional_memory_weighting import (\n"
-             "    EmotionalMemoryWeight,\n"
-             "    RealEmotionalMemoryWeighting,\n"
-             ")\n",
-             "from core.cognitivo.emotional_memory_weighting import (\n"
-             "    EmotionalMemoryWeight,\n"
-             "    RealEmotionalMemoryWeighting as _RealEmotionalMemoryWeighting,\n"
-             ")\n"
-             "RealEmotionalMemoryWeighting = type(\"RealEmotionalMemoryWeighting\", (_RealEmotionalMemoryWeighting,), {})\n",
+             "    \"emotional_memory_weighting\": (\n"
+             "        \"EmotionalMemoryWeight\",\n"
+             "        \"RealEmotionalMemoryWeighting\",\n"
+             "    ),\n",
+             "    \"emotional_memory_weighting\": (\n"
+             "        \"EmotionalMemoryWeight\",\n"
+             "        \"RealEmotionalMemoryWeighting__mutated\",\n"
+             "    ),\n",
              tests=EW_TESTS),
     # RT1–RT7: CentralRouter fail-closed (segurança e módulos obrigatórios)
     Mutation("rt_block_skipped", BRAIN, '            if blocked is not None:\n', '            if False:\n', tests=RT_TESTS),
@@ -1574,17 +1568,16 @@ MUTATIONS = [
              "RealSemanticNetworksSystem = type(\"RealSemanticNetworksSystem\", (_RealSemanticNetworksSystem,), {})\n",
              tests=SN_TESTS),
     Mutation("sn_package_stops_reexporting", "core/cognitivo/__init__.py",
-             "from core.cognitivo.semantic_networks import (\n"
-             "    ConceptNode,\n"
-             "    RealSemanticNetworksSystem,\n"
-             "    SemanticRelation,\n"
-             ")\n",
-             "from core.cognitivo.semantic_networks import (\n"
-             "    ConceptNode,\n"
-             "    RealSemanticNetworksSystem as _RealSemanticNetworksSystem,\n"
-             "    SemanticRelation,\n"
-             ")\n"
-             "RealSemanticNetworksSystem = type(\"RealSemanticNetworksSystem\", (_RealSemanticNetworksSystem,), {})\n",
+             "    \"semantic_networks\": (\n"
+             "        \"ConceptNode\",\n"
+             "        \"RealSemanticNetworksSystem\",\n"
+             "        \"SemanticRelation\",\n"
+             "    ),\n",
+             "    \"semantic_networks\": (\n"
+             "        \"ConceptNode\",\n"
+             "        \"RealSemanticNetworksSystem__mutated\",\n"
+             "        \"SemanticRelation\",\n"
+             "    ),\n",
              tests=SN_TESTS),
     Mutation("ij_reward_from_final_state", MCTS, "STATUS_UTILITY.get(simulated.verified_status, 0)",
              'STATUS_UTILITY.get(simulated.final_state.state.get("system_status"), 0)', tests=IJ_TESTS),
@@ -2534,8 +2527,8 @@ MUTATIONS = [
     Mutation('tr_monolith_stops_reexporting_TemporalEvent', 'core/constitutional_brain.py', 'from core.cognitivo.temporal_reasoning import (  # noqa: E402,F401  (strangler: extraído, reexportado aqui)\n    RealTemporalReasoningEngine,\n    TemporalEvent,\n    TemporalRelation,\n    TemporalSequence,\n)\n', 'from core.cognitivo.temporal_reasoning import (  # noqa: E402,F401  (strangler: extraído, reexportado aqui)\n    RealTemporalReasoningEngine,\n    TemporalEvent as _TemporalEvent,\n    TemporalRelation,\n    TemporalSequence,\n)\nTemporalEvent = type("TemporalEvent", (_TemporalEvent,), {})\n', tests=TR_TESTS),
     Mutation('tr_monolith_stops_reexporting_TemporalRelation', 'core/constitutional_brain.py', 'from core.cognitivo.temporal_reasoning import (  # noqa: E402,F401  (strangler: extraído, reexportado aqui)\n    RealTemporalReasoningEngine,\n    TemporalEvent,\n    TemporalRelation,\n    TemporalSequence,\n)\n', 'from core.cognitivo.temporal_reasoning import (  # noqa: E402,F401  (strangler: extraído, reexportado aqui)\n    RealTemporalReasoningEngine,\n    TemporalEvent,\n    TemporalRelation as _TemporalRelation,\n    TemporalSequence,\n)\nTemporalRelation = type("TemporalRelation", (_TemporalRelation,), {})\n', tests=TR_TESTS),
     Mutation('tr_monolith_stops_reexporting_TemporalSequence', 'core/constitutional_brain.py', 'from core.cognitivo.temporal_reasoning import (  # noqa: E402,F401  (strangler: extraído, reexportado aqui)\n    RealTemporalReasoningEngine,\n    TemporalEvent,\n    TemporalRelation,\n    TemporalSequence,\n)\n', 'from core.cognitivo.temporal_reasoning import (  # noqa: E402,F401  (strangler: extraído, reexportado aqui)\n    RealTemporalReasoningEngine,\n    TemporalEvent,\n    TemporalRelation,\n    TemporalSequence as _TemporalSequence,\n)\nTemporalSequence = type("TemporalSequence", (_TemporalSequence,), {})\n', tests=TR_TESTS),
-    Mutation('tr_package_stops_reexporting_engine', 'core/cognitivo/__init__.py', 'from core.cognitivo.temporal_reasoning import (\n    RealTemporalReasoningEngine,\n    TemporalEvent,\n    TemporalRelation,\n    TemporalSequence,\n)\n', 'from core.cognitivo.temporal_reasoning import (\n    RealTemporalReasoningEngine as _RealTemporalReasoningEngine,\n    TemporalEvent,\n    TemporalRelation,\n    TemporalSequence,\n)\nRealTemporalReasoningEngine = type("RealTemporalReasoningEngine", (_RealTemporalReasoningEngine,), {})\n', tests=TR_TESTS),
-    Mutation('tr_package_drops_all_entry', 'core/cognitivo/__init__.py', '    "TemporalSequence",\n', '', tests=TR_TESTS),
+    Mutation('tr_package_stops_reexporting_engine', 'core/cognitivo/__init__.py', '    "temporal_reasoning": (\n        "RealTemporalReasoningEngine",\n        "TemporalEvent",\n        "TemporalRelation",\n        "TemporalSequence",\n    ),\n', '    "temporal_reasoning": (\n        "RealTemporalReasoningEngine__mutated",\n        "TemporalEvent",\n        "TemporalRelation",\n        "TemporalSequence",\n    ),\n', tests=TR_TESTS),
+    Mutation('tr_package_drops_all_entry', 'core/cognitivo/__init__.py', '    "TemporalEvent",\n    "TemporalRelation",\n    "TemporalSequence",\n    "TopDownAttention",\n', '    "TemporalEvent",\n    "TemporalRelation",\n    "TopDownAttention",\n', tests=TR_TESTS),
 ]
 
 

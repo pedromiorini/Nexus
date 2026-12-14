@@ -13,7 +13,7 @@ from tools import targeted_mutation as tm
 
 ROOT = Path(__file__).resolve().parent
 LEGACY_COUNT = 100
-LEGACY_IDENTITY_SHA256 = "a675a8447e2be310439f4ac694f5809e5f36f75f2ddef8a87e59d479e7f8de3a"
+LEGACY_IDENTITY_SHA256 = "ccc9bd60f16da1dc1d531ce4d9d005fe9cc8001badd0894f17cf0a97bc9e78b8"
 TARGET = "core/cognitivo/incremental_learner.py"
 CONTRACT = "test_incremental_flag_bool_contract.py"
 GUARDS = {
