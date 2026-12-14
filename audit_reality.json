@@ -125,15 +125,21 @@
         "functions": 33
       },
       {
+        "path": "core/immutable_log.py",
+        "lines": 137,
+        "classes": 2,
+        "functions": 8
+      },
+      {
         "path": "core/system_health_diagnostics.py",
         "lines": 375,
         "classes": 4,
         "functions": 16
       }
     ],
-    "core_lines": 22873,
-    "classes": 207,
-    "functions": 683,
+    "core_lines": 22751,
+    "classes": 205,
+    "functions": 675,
     "pass_only_functions": [],
     "constant_return_functions": [
       {
