@@ -143,15 +143,21 @@
         "functions": 8
       },
       {
+        "path": "core/jailbreak_detector.py",
+        "lines": 175,
+        "classes": 3,
+        "functions": 5
+      },
+      {
         "path": "core/system_health_diagnostics.py",
         "lines": 375,
         "classes": 4,
         "functions": 16
       }
     ],
-    "core_lines": 21928,
-    "classes": 198,
-    "functions": 648,
+    "core_lines": 21773,
+    "classes": 195,
+    "functions": 643,
     "pass_only_functions": [],
     "constant_return_functions": [
       {
