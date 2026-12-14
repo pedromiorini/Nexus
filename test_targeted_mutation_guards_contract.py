@@ -11,7 +11,7 @@ from tools import targeted_mutation as tm
 
 ROOT = Path(__file__).resolve().parent
 LEGACY_COUNT = 94
-LEGACY_IDENTITY_SHA256 = "5cb7e9c8a0f454d356284989b82d7378051dce728645d7159a6da2427e6dcc37"
+LEGACY_IDENTITY_SHA256 = "b5d6dc62cfa0af147386bc35956062240b9b7d1e0ad039fc977b2e9e99f0c280"
 GUARDS = {
     "queue_export_snapshot_flag_exact_bool": ("core/deferred_task_queue.py", "test_deferred_snapshot_flag_contract.py"),
     "queue_restore_snapshot_flag_exact_bool": ("core/deferred_task_queue.py", "test_deferred_snapshot_flag_contract.py"),

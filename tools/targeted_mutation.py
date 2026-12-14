@@ -481,7 +481,7 @@ MUTATIONS = [
     ),
     Mutation(
         "knowledge_graph_fallback_over_budget_hops_to_zero",
-        "core/constitutional_brain.py",
+        "core/cognitivo/knowledge_graph.py",
         '            hops = len(path) - 1\n            if hops > max_hops:\n                return QueryResult([], [], "", 0.0, hops)',
         '            hops = len(path) - 1\n            if hops > max_hops:\n                return QueryResult([], [], "", 0.0, 0)',
         tests=("test_knowledge_graph_hops_contract.py",),

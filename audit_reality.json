@@ -6,9 +6,9 @@
     "extracted_modules": [
       {
         "path": "core/cognitivo/__init__.py",
-        "lines": 109,
+        "lines": 160,
         "classes": 0,
-        "functions": 0
+        "functions": 2
       },
       {
         "path": "core/cognitivo/action_effects.py",
@@ -83,6 +83,12 @@
         "functions": 7
       },
       {
+        "path": "core/cognitivo/knowledge_graph.py",
+        "lines": 506,
+        "classes": 4,
+        "functions": 17
+      },
+      {
         "path": "core/cognitivo/mcts_planner.py",
         "lines": 650,
         "classes": 3,
@@ -143,9 +149,9 @@
         "functions": 16
       }
     ],
-    "core_lines": 22424,
-    "classes": 202,
-    "functions": 665,
+    "core_lines": 21928,
+    "classes": 198,
+    "functions": 648,
     "pass_only_functions": [],
     "constant_return_functions": [
       {
@@ -181,7 +187,6 @@
       "RealHardwareAwareSelfOptimization.get_statistics",
       "RealIntegrationOrchestrationEngine.get_statistics",
       "RealIntrospectionEngine.get_statistics",
-      "RealKnowledgeGraph.get_statistics",
       "RealLanguageUnderstandingSystem.get_statistics",
       "RealLifelongLearningEngine.get_statistics",
       "RealMetaLearningStrategies.get_meta_learning_report",
@@ -246,8 +251,8 @@
         "label": "'REAL e FUNCIONAL'",
         "occurrences": 3,
         "examples": [
-          "POST4: Knowledge Graph Híbrido — REAL e FUNCIONAL",
           "POST12: Incremental Learner — REAL e FUNCIONAL",
+          "POST4: Knowledge Graph Híbrido — REAL e FUNCIONAL",
           "POST3: Monte Carlo Tree Search Planner — REAL e FUNCIONAL"
         ]
       },
@@ -293,8 +298,8 @@
         "occurrences": 63,
         "examples": [
           "class RealHierarchicalMemory:",
-          "class RealKnowledgeGraph:",
-          "class RealNeuroSymbolicReasoning:"
+          "class RealNeuroSymbolicReasoning:",
+          "class RealCognitiveBudgetEnforcer:"
         ]
       }
     ]

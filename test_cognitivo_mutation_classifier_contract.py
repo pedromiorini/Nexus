@@ -32,8 +32,8 @@ from test_cognitivo_mutation_parallel_contract import Project, synthetic_catalog
 from tools import cognitivo_mutation as cm  # noqa: E402
 from tools.targeted_mutation import COPY_IGNORE  # noqa: E402
 
-IDENTITY_SHA256 = "0b2245d434fb8d09e6a93493efb25b9ba8a295da02e7f2526bae932e61d2e94e"
-REPLACEMENT_SHA256_EXCEPT_KWARGS = "2b154d367ad32ee94287db8f8aa4e4f82e273c18172005e3f41d9f2e23a56267"
+IDENTITY_SHA256 = "b49a83470119136e03b203f7181a1eda98df66ebfbb79019bd8a3214cd889f83"
+REPLACEMENT_SHA256_EXCEPT_KWARGS = "7a2339a0c870cf81b920db92b0d2dfe23899fbb2752ea5029c6f9230e009de78"
 PINNED_N9 = {
     "test_cognitivo_mutation_parallel_contract.py":
         "856106ddfd54430fc4d71ab05c9e6b6e0abfc58c6102c6d66e7bc7a073bd50c5",
