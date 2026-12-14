@@ -6,6 +6,7 @@ from core.cognitivo.analogical_reasoning import (
     RealAnalogicalReasoningSystem,
 )
 from core.cognitivo.belief_tracker import BeliefTracker, BeliefUpdate, MentalState
+from core.cognitivo.theory_of_mind import Action, IntentionRecognizer, RealTheoryOfMind
 from core.cognitivo.attention import (
     AttentionShift,
     AttentionalFocus,
@@ -61,6 +62,7 @@ from core.cognitivo.working_memory import (
 )
 
 __all__ = [
+    "Action",
     "AnalogyMapping",
     "AnalogySituation",
     "BeliefTracker",
@@ -77,6 +79,7 @@ __all__ = [
     "ContextualMemory",
     "EmotionalMemoryWeight",
     "FutureEvent",
+    "IntentionRecognizer",
     "LearningEvent",
     "MentalScenario",
     "MentalSimulationResult",
@@ -92,6 +95,7 @@ __all__ = [
     "RealMentalSimulationSystem",
     "RealSemanticNetworksSystem",
     "RealTemporalReasoningEngine",
+    "RealTheoryOfMind",
     "RealWorkingMemorySystem",
     "RehearsalEvent",
     "SemanticRelation",
