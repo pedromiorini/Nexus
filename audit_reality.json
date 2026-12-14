@@ -6,7 +6,7 @@
     "extracted_modules": [
       {
         "path": "core/cognitivo/__init__.py",
-        "lines": 105,
+        "lines": 109,
         "classes": 0,
         "functions": 0
       },
@@ -119,6 +119,12 @@
         "functions": 10
       },
       {
+        "path": "core/cognitivo/theory_of_mind.py",
+        "lines": 347,
+        "classes": 3,
+        "functions": 10
+      },
+      {
         "path": "core/cognitivo/working_memory.py",
         "lines": 558,
         "classes": 6,
@@ -137,9 +143,9 @@
         "functions": 16
       }
     ],
-    "core_lines": 22751,
-    "classes": 205,
-    "functions": 675,
+    "core_lines": 22424,
+    "classes": 202,
+    "functions": 665,
     "pass_only_functions": [],
     "constant_return_functions": [
       {
@@ -194,7 +200,6 @@
       "RealSensorimotorIntegrationLayer.get_statistics",
       "RealSkillCompositionEngine.get_statistics",
       "RealSocialLearningSystem.get_statistics",
-      "RealTheoryOfMind.get_statistics",
       "RealTransferLearningEngine.get_statistics",
       "RealUncertaintyQuantificationEngine.get_statistics"
     ],
@@ -232,8 +237,8 @@
         "occurrences": 46,
         "examples": [
           "POST12: Multimodal Processing System — REAL Multimodal Perception",
-          "POST10: Theory of Mind — REAL Mental State Modeling",
-          "POST16: Tool Use — REAL External Action Capability"
+          "POST16: Tool Use — REAL External Action Capability",
+          "POST18: Language Understanding System — REAL Deep Linguistic Processin"
         ]
       },
       {
@@ -277,9 +282,9 @@
         "label": "teorias nomeadas",
         "occurrences": 30,
         "examples": [
-          "POST10: Theory of Mind — REAL Mental State Modeling",
-          "\"\"\"Estatísticas do Theory of Mind\"\"\"",
-          "Conteúdo na Global Workspace (consciente)."
+          "Conteúdo na Global Workspace (consciente).",
+          "Baseado em Global Workspace Theory (Baars, 1988):",
+          "Baseado em Higher-Order Thought Theory (Rosenthal):"
         ]
       },
       {
