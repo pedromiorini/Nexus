@@ -136,6 +136,7 @@ def collect_static_evidence(root: Path = ROOT) -> dict:
             else:
                 dynamic_literals.append(qualnames[id(node)])
     source = core.read_text(encoding="utf-8", errors="replace")
+    dependency_source = code_sources(root)
     embedded_tests = len(re.findall(r"TEST \d+(?:\.\d+)? PASSED", source))
     extracted = []
     for path in extracted_module_files(root):
@@ -156,7 +157,7 @@ def collect_static_evidence(root: Path = ROOT) -> dict:
         "dynamic_literal_return_functions": sorted(dynamic_literals),
         "embedded_test_markers": embedded_tests,
         "optional_dependency_warnings": [
-            dependency for dependency, marker in (("psutil", "psutil not available"), ("FAISS/SentenceTransformers", "FAISS/SentenceTransformers not available")) if marker in source
+            dependency for dependency, marker in (("psutil", "psutil not available"), ("FAISS/SentenceTransformers", "FAISS/SentenceTransformers not available")) if marker in dependency_source
         ],
     }
 
@@ -297,7 +298,8 @@ def markdown(report: dict) -> str:
     lines.append(f"| Classes com prefixo Real (identificadores) | {levels['neutral_identifier']} | Nome histórico; renomear exige alias de compatibilidade |")
     extracted = evidence.get("extracted_modules", [])
     lines.append(f"| Módulos extraídos nas varreduras de alegações e evidência estrutural | {len(extracted)} ({sum(item['lines'] for item in extracted)} linhas) | Listados separadamente; métricas do núcleo contam somente o monólito |")
-    lines.append(f"| Dependências opcionais sinalizadas | {len(evidence['optional_dependency_warnings'])} | Fallbacks podem alterar o comportamento |")
+    optional_dependencies = ", ".join(evidence["optional_dependency_warnings"]) or "nenhuma"
+    lines.append(f"| Dependências opcionais sinalizadas | {len(evidence['optional_dependency_warnings'])} ({optional_dependencies}) | Fallbacks podem alterar o comportamento |")
     lines.extend(["", "## Alegações (README e código-fonte)", ""])
     for claim in report["claims"] + report["code_claims"]:
         lines.append(f"- **{claim['claim']}**: {claim['status']}. {claim['reason']}")
