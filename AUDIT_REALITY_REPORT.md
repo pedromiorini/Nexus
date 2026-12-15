@@ -4,7 +4,7 @@
 
 ## Evidência estrutural
 
-O núcleo analisado possui **20216 linhas**, **174 classes** e **588 funções**. Foram encontrados **0** métodos compostos apenas por `pass`, **2** funções com retorno constante simples e **31** marcadores de testes embutidos.
+O núcleo analisado possui **20125 linhas**, **172 classes** e **585 funções**. Foram encontrados **0** métodos compostos apenas por `pass`, **2** funções com retorno constante simples e **31** marcadores de testes embutidos.
 
 | Área | Resultado | Interpretação |
 |---|---:|---|
@@ -16,7 +16,7 @@ O núcleo analisado possui **20216 linhas**, **174 classes** e **588 funções**
 | Frases fortes de capacidade no código (inventário; só pode diminuir) | 51 | Ênfase "REAL <Capacidade>", "REAL e FUNCIONAL", "100% funcional"; limite em test_reality_audit.py |
 | Terminologia científica no código (informativo) | 241 | Nomes de constructos modelados; não são alegações por si só |
 | Classes com prefixo Real (identificadores) | 63 | Nome histórico; renomear exige alias de compatibilidade |
-| Módulos extraídos nas varreduras de alegações e evidência estrutural | 32 (10621 linhas) | Listados separadamente; métricas do núcleo contam somente o monólito |
+| Módulos extraídos nas varreduras de alegações e evidência estrutural | 33 (10722 linhas) | Listados separadamente; métricas do núcleo contam somente o monólito |
 | Dependências opcionais sinalizadas | 2 (psutil, FAISS/SentenceTransformers) | Fallbacks podem alterar o comportamento |
 
 ## Alegações (README e código-fonte)

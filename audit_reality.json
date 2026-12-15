@@ -179,6 +179,12 @@
         "functions": 5
       },
       {
+        "path": "core/question_generator.py",
+        "lines": 101,
+        "classes": 2,
+        "functions": 3
+      },
+      {
         "path": "core/reminiscence_bump.py",
         "lines": 322,
         "classes": 3,
@@ -197,9 +203,9 @@
         "functions": 6
       }
     ],
-    "core_lines": 20216,
-    "classes": 174,
-    "functions": 588,
+    "core_lines": 20125,
+    "classes": 172,
+    "functions": 585,
     "pass_only_functions": [],
     "constant_return_functions": [
       {
