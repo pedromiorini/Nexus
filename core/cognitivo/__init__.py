@@ -71,6 +71,14 @@ _EXPORTS_BY_MODULE = {
         "RealSemanticNetworksSystem",
         "SemanticRelation",
     ),
+    "swarm_intelligence": (
+        "AgentPerspective",
+        "RealSwarmIntelligence",
+        "SwarmAgent",
+        "SwarmDecision",
+        "Vote",
+        "VoteType",
+    ),
     "temporal_reasoning": (
         "RealTemporalReasoningEngine",
         "TemporalEvent",
@@ -95,6 +103,7 @@ _EXPORT_TO_MODULE = {
 
 __all__ = [
     "Action",
+    "AgentPerspective",
     "AnalogyMapping",
     "AnalogySituation",
     "BeliefTracker",
@@ -132,6 +141,7 @@ __all__ = [
     "RealMentalSimulationSystem",
     "RealNarrativeCoherenceLayer",
     "RealSemanticNetworksSystem",
+    "RealSwarmIntelligence",
     "RealTemporalReasoningEngine",
     "RealTheoryOfMind",
     "RealWorkingMemorySystem",
@@ -139,11 +149,15 @@ __all__ = [
     "SemanticRelation",
     "SelfDefiningMemory",
     "StimulusItem",
+    "SwarmAgent",
+    "SwarmDecision",
     "TemporalEvent",
     "TemporalRelation",
     "TemporalSequence",
     "TopDownAttention",
     "VisuospatialSketchpad",
+    "Vote",
+    "VoteType",
     "WorkingMemoryItem",
 ]
 
