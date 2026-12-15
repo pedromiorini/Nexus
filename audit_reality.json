@@ -6,7 +6,7 @@
     "extracted_modules": [
       {
         "path": "core/cognitivo/__init__.py",
-        "lines": 160,
+        "lines": 168,
         "classes": 0,
         "functions": 2
       },
@@ -101,6 +101,12 @@
         "functions": 13
       },
       {
+        "path": "core/cognitivo/narrative_coherence.py",
+        "lines": 374,
+        "classes": 3,
+        "functions": 11
+      },
+      {
         "path": "core/cognitivo/predictive_coding.py",
         "lines": 501,
         "classes": 3,
@@ -155,9 +161,9 @@
         "functions": 16
       }
     ],
-    "core_lines": 21773,
-    "classes": 195,
-    "functions": 643,
+    "core_lines": 21422,
+    "classes": 192,
+    "functions": 632,
     "pass_only_functions": [],
     "constant_return_functions": [
       {
@@ -200,8 +206,6 @@
       "RealMetacognitionSystem.get_statistics",
       "RealMultiTaskCoordinationSystem.get_statistics",
       "RealMultimodalSystem.get_statistics",
-      "RealNarrativeCoherenceLayer.get_life_story_summary",
-      "RealNarrativeCoherenceLayer.get_statistics",
       "RealRSI.get_statistics",
       "RealRealTimeAdaptationEngine.get_statistics",
       "RealReminiscenceBumpClustering.get_statistics",

@@ -7,6 +7,15 @@ tests: CURRENT_TESTS
 bandit_low: 139
 -->
 
+## Rodada local — extração de `RealNarrativeCoherenceLayer` — 2026-12-14
+
+- **Base/branch:** worktree isolada `/workspace/Nexus-narrative-coherence-extraction-20261214`, branch `feat/narrative-coherence-extraction-20261214`, criada sobre `9f9d7ceb5dbd6ba50722ca5d65a78a2eed94227b`. Sem `fetch`; `HEAD` continua na base, sem stage ou commit, push, PR, merge, alteração em `main` ou CI hospedada. A worktree suja de reminiscência ficou intacta.
+- **Mudança:** extraídos `SelfDefiningMemory`, `LifeChapter` e `RealNarrativeCoherenceLayer` para `core/cognitivo/narrative_coherence.py`; `core.constitutional_brain` reexporta os mesmos objetos e `core.cognitivo` os disponibiliza por exports lazy. Identidade das classes e `__module__` legado foram preservados para compatibilidade de pickle. Os 355 lines de implementação foram copiados sem divergência literal da base.
+- **Contratos e suíte:** as regressões focadas e o contrato da extração precedente passaram, 22/22. `coverage run --branch -m unittest discover -p 'test_*.py'` passou 1.918 testes em 489,699 s, com 9 skips e 5 expected failures. A suíte integrada `coverage run --append --branch core/constitutional_brain.py` saiu 0: 30 checks passaram, 1 foi ignorado, sem itens ausentes, inesperados ou duplicados.
+- **Cobertura e qualidade:** `narrative_coherence.py` 99%; pisos do workflow passaram: fila 97%, VRAM 95%, temporal 92%, Vita 81%, monólito 73%, `core/cognitivo/*` 97% e total 85%. `compileall`, Ruff completo e `git diff --check` passaram. `tools/agente/pins_teste.sh` retornou `OK: sem pins`.
+- **Artefatos derivados:** `AUDIT_REALITY_REPORT.md` e `audit_reality.json` foram regenerados; uma segunda execução foi byte-idêntica. Métricas observadas: núcleo com 21.422 linhas, 192 classes e 632 funções; 26 módulos extraídos, 9.253 linhas.
+- **Mutação e limites:** os catálogos `tools/targeted_mutation.py` e `tools/cognitivo_mutation.py` não têm mutantes para esta camada; portanto, não foi feita alegação de cobertura específica por mutação. A validação é local nesta base e não representa CI hospedada ou integração.
+
 ## Rodada local — extração de `RealJailbreakDetector` — 2026-12-14
 
 - **Base/branch/HEAD:** `origin/main` e `HEAD` em `694cc81c9285330bd2f8c6565e3488974c5ec8c8`; branch isolada `feat/jailbreak-detector-extraction-20261214`. Sem stage ou commit; não houve push, PR, merge, mudança em `main` nem CI hospedada.
