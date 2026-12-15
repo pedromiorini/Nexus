@@ -154,6 +154,7 @@ from core.vram_defense_guard import VramDefenseGuard
 from core.deferred_task_queue import DeferredTaskQueue
 from core.temporal_facts import TemporalFactStore  # noqa: F401  (compatibilidade: reexport legado)
 from core.question_generator import Question, QuestionGenerator
+from core.discourse_processor import DiscourseProcessor, DiscourseStructure  # noqa: F401 (reexport legado)
 
 
 _NEXUS_DEBUG = os.environ.get("NEXUS_DEBUG", "").strip().lower() in {"1", "true", "yes", "on"}
@@ -1762,16 +1763,6 @@ class IntentRecognition:
     timestamp: float
 
 
-@dataclass
-class DiscourseStructure:
-    """Estrutura de discurso"""
-    discourse_id: str
-    segments: List[str]
-    relations: List[Tuple[str, str, str]]  # (segment1, relation, segment2)
-    coherence_score: float
-    timestamp: float
-
-
 class SemanticParser:
     """
     Parser Semântico.
@@ -2022,110 +2013,6 @@ class PragmaticsAnalyzer:
             return "neutral"
 
 
-class DiscourseProcessor:
-    """
-    Processador de Discurso.
-    
-    Analisa estrutura de discurso e coerência.
-    Baseado em Rhetorical Structure Theory (RST).
-    """
-
-    def __init__(self):
-        # Relações discursivas comuns
-        self.discourse_relations = [
-            "elaboration",      # elaborar ponto
-            "contrast",         # contraste
-            "cause",           # causa
-            "result",          # resultado
-            "condition",       # condição
-            "sequence",        # sequência temporal
-            "background",      # background info
-            "evaluation"       # avaliação
-        ]
-
-    def process_discourse(self, segments: List[str]) -> DiscourseStructure:
-        """
-        Processar estrutura de discurso.
-        
-        Args:
-            segments: Segmentos de texto (sentenças)
-        
-        Returns:
-            DiscourseStructure
-        """
-        # Identificar relações entre segmentos
-        relations = []
-
-        for i in range(len(segments) - 1):
-            relation_type = self._identify_relation(segments[i], segments[i + 1])
-            relations.append((f"seg_{i}", relation_type, f"seg_{i+1}"))
-
-        # Avaliar coerência
-        coherence = self._assess_coherence(segments, relations)
-
-        discourse = DiscourseStructure(
-            discourse_id=str(uuid.uuid4()),
-            segments=segments,
-            relations=relations,
-            coherence_score=coherence,
-            timestamp=time.time()
-        )
-
-        return discourse
-
-    def _identify_relation(self, seg1: str, seg2: str) -> str:
-        """Identificar relação discursiva entre segmentos"""
-        # Simplificado: usar marcadores discursivos
-        seg2_lower = str(seg2).lower()
-
-        if any(word in seg2_lower for word in ["but", "however", "although"]):
-            return "contrast"
-
-        if any(word in seg2_lower for word in ["because", "since", "as"]):
-            return "cause"
-
-        if any(word in seg2_lower for word in ["therefore", "thus", "so"]):
-            return "result"
-
-        if any(word in seg2_lower for word in ["if", "when", "unless"]):
-            return "condition"
-
-        if any(word in seg2_lower for word in ["then", "next", "after"]):
-            return "sequence"
-
-        if any(word in seg2_lower for word in ["also", "moreover", "furthermore"]):
-            return "elaboration"
-
-        return "elaboration"  # Default
-
-    def _assess_coherence(self, segments: List[str], relations: List) -> float:
-        """Avaliar coerência do discurso (0-1)"""
-        if not segments:
-            return 0.0
-
-        # Coerência baseada em:
-        # 1. Número de relações identificadas
-        # 2. Consistência lexical entre segmentos
-
-        # Factor 1: Relações identificadas
-        relation_score = len(relations) / max(1, len(segments) - 1)
-
-        # Factor 2: Overlap lexical
-        total_overlap = 0
-        for i in range(len(segments) - 1):
-            words1 = set(str(segments[i]).lower().split())
-            words2 = set(str(segments[i + 1]).lower().split())
-            overlap = len(words1 & words2) / max(1, len(words1 | words2))
-            total_overlap += overlap
-
-        overlap_score = total_overlap / max(1, len(segments) - 1)
-
-        # Coherence = média dos fatores
-        coherence = (relation_score + overlap_score) / 2.0
-
-        return min(1.0, coherence)
-
-
 class RealLanguageUnderstandingSystem:
     """
     POST18: Language Understanding System — REAL Deep Linguistic Processing
@@ -2148,7 +2035,7 @@ class RealLanguageUnderstandingSystem:
     - Semantic Role Labeling (Palmer et al., 2005)
     - Speech Act Theory (Austin, 1962; Searle, 1969)
     - Grice's Cooperative Principle (1975)
-    - Rhetorical Structure Theory (Mann & Thompson, 1988)
+    - RST como referência conceitual; a implementação discursiva é heurística e não é um parser formal RST.
     """
 
     def __init__(self, theory_of_mind=None, empathy=None, multimodal=None):

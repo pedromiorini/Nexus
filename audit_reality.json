@@ -155,6 +155,12 @@
         "functions": 33
       },
       {
+        "path": "core/discourse_processor.py",
+        "lines": 122,
+        "classes": 2,
+        "functions": 4
+      },
+      {
         "path": "core/goal_conditioned_retrieval.py",
         "lines": 282,
         "classes": 3,
@@ -203,9 +209,9 @@
         "functions": 6
       }
     ],
-    "core_lines": 20125,
-    "classes": 172,
-    "functions": 585,
+    "core_lines": 20012,
+    "classes": 170,
+    "functions": 581,
     "pass_only_functions": [],
     "constant_return_functions": [
       {

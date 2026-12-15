@@ -7,6 +7,12 @@ tests: CURRENT_TESTS
 bandit_low: 139
 -->
 
+## Extração do processamento discursivo — validação local 2026-12-15
+
+Base `0d20477cc605d295619fc9dfaab0172f8301a55e` (`origin/main`/HEAD no clone isolado `/workspace/Nexus-next-extraction-map-2-20261215`), HEAD detached. `DiscourseStructure` e `DiscourseProcessor` foram extraídos para `core/discourse_processor.py`, com reexports na fachada; `RealLanguageUnderstandingSystem` continua consumidor. O contrato confirmou reflexão, pickles antigos/novos, identidade dos reexports e import isolado. AST executável dos métodos/docstrings coincide com a base; a comparação de 533 casos determinísticos não encontrou diferenças.
+
+O contrato focalizado teve RED estrutural esperado na base (4 falhas; 4 caracterizações aprovadas) e GREEN 8/8 no candidato. A suíte completa terminou com saída 0: 1.987 testes, 9 skips e 5 expected failures. Ruff 0.17.1, compileall em Python 3.12.3 e integração embutida (30 aprovados, 1 skip) passaram. Após a atualização dos documentos, os testes de consistência/contadores/marcadores passaram 24/24. Bandit encontrou 139 LOW, sem erros de análise; `security_triage.py --check` passou. A realidade foi auditada duas vezes com artefatos idênticos (SHA-256 do relatório `d48af645488bb55896bb8da70b8ccbc59eadbc114e8e6b1db0b5664a044d2945`; do JSON `89e74256231ca72a17dac533fc5c8ba53515fe56027836e552ed33ef96a07a30`). A árvore medida tem 20.012 linhas, 170 classes e 581 funções no núcleo; 34 módulos extraídos/10.844 linhas. RST é referência conceitual, não parser formal; o catálogo não oferece mutantes discursivos específicos. Sem CI hospedada, coverage ou testes em Python 3.11/3.13; sem stage, commit ou publicação.
+
 ## Extração do budget cognitivo — validação local 2026-12-15
 
 Base `ecf74ed67cda87a9f552dd5c480c71de953c6ed3` (`origin/main`/`HEAD` no clone isolado `/workspace/Nexus-cognitive-budget-extraction-20261215`), branch `feat/cognitive-budget-extraction-20261215`. `ResourceType` e `RealCognitiveBudgetEnforcer` foram movidos para `core/cognitive_budget.py`; a fachada reexporta os mesmos objetos. Comparação AST confirmou que os corpos das classes coincidem com a base. Nenhuma política foi alterada: `request_budget` não consome; `consume` pode ultrapassar o limite.
