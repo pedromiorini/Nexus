@@ -40,10 +40,10 @@ Agrupados por escopo (sem números de linha, que mudam a cada edição).
 | `B311` | LOW | `core/constitutional_brain.py` | `HyperparameterOptimizer.suggest_next_value` | 2 | `simulation_only_random_review` |
 | `B311` | LOW | `core/constitutional_brain.py` | `ImitationLearner.imitate` | 1 | `simulation_only_random_review` |
 | `B311` | LOW | `core/constitutional_brain.py` | `InhibitoryControl.inhibit_response` | 1 | `simulation_only_random_review` |
-| `B311` | LOW | `core/constitutional_brain.py` | `QuestionGenerator.generate_followup` | 1 | `simulation_only_random_review` |
-| `B311` | LOW | `core/constitutional_brain.py` | `QuestionGenerator.generate_question` | 1 | `simulation_only_random_review` |
 | `B311` | LOW | `core/constitutional_brain.py` | `RealCreativitySystem.generate_creative_idea` | 1 | `simulation_only_random_review` |
 | `B311` | LOW | `core/constitutional_brain.py` | `RealRSI.optimize_step` | 1 | `simulation_only_random_review` |
+| `B311` | LOW | `core/question_generator.py` | `QuestionGenerator.generate_followup` | 1 | `simulation_only_random_review` |
+| `B311` | LOW | `core/question_generator.py` | `QuestionGenerator.generate_question` | 1 | `simulation_only_random_review` |
 | `B404` | LOW | `tools/agente/timeout_margin_backtest.py` | `<module>` | 1 | `controlled_subprocess_review` |
 | `B404` | LOW | `tools/state_manifest.py` | `<module>` | 1 | `controlled_subprocess_review` |
 | `B404` | LOW | `tools/targeted_mutation.py` | `<module>` | 1 | `controlled_subprocess_review` |
