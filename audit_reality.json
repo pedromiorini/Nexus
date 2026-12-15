@@ -143,6 +143,18 @@
         "functions": 33
       },
       {
+        "path": "core/goal_conditioned_retrieval.py",
+        "lines": 282,
+        "classes": 3,
+        "functions": 7
+      },
+      {
+        "path": "core/hierarchical_memory.py",
+        "lines": 340,
+        "classes": 2,
+        "functions": 12
+      },
+      {
         "path": "core/immutable_log.py",
         "lines": 137,
         "classes": 2,
@@ -155,15 +167,27 @@
         "functions": 5
       },
       {
+        "path": "core/reminiscence_bump.py",
+        "lines": 322,
+        "classes": 3,
+        "functions": 9
+      },
+      {
         "path": "core/system_health_diagnostics.py",
         "lines": 375,
         "classes": 4,
         "functions": 16
+      },
+      {
+        "path": "core/tool_validator.py",
+        "lines": 206,
+        "classes": 2,
+        "functions": 6
       }
     ],
-    "core_lines": 21422,
-    "classes": 192,
-    "functions": 632,
+    "core_lines": 20369,
+    "classes": 182,
+    "functions": 599,
     "pass_only_functions": [],
     "constant_return_functions": [
       {
@@ -195,7 +219,6 @@
       "RealEmpathySystem.get_statistics",
       "RealEthicalReasoningEngine.get_statistics",
       "RealExplainabilityEngine.get_statistics",
-      "RealGoalConditionedRetrieval.get_statistics",
       "RealHardwareAwareSelfOptimization.get_statistics",
       "RealIntegrationOrchestrationEngine.get_statistics",
       "RealIntrospectionEngine.get_statistics",
@@ -208,7 +231,6 @@
       "RealMultimodalSystem.get_statistics",
       "RealRSI.get_statistics",
       "RealRealTimeAdaptationEngine.get_statistics",
-      "RealReminiscenceBumpClustering.get_statistics",
       "RealSelfMemoryBootstrapLoop.get_statistics",
       "RealSelfMonitoringCalibrationEngine.get_calibration_status",
       "RealSelfMonitoringCalibrationEngine.get_statistics",
@@ -307,9 +329,9 @@
         "label": "classes com prefixo Real",
         "occurrences": 63,
         "examples": [
-          "class RealHierarchicalMemory:",
           "class RealNeuroSymbolicReasoning:",
-          "class RealCognitiveBudgetEnforcer:"
+          "class RealCognitiveBudgetEnforcer:",
+          "class RealSwarmIntelligence:"
         ]
       }
     ]

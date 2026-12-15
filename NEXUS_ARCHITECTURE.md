@@ -7,7 +7,7 @@ Entradas e contratos
         ↓
 CentralRouter / componentes do core
         ↓
-Memória, episódios, swarm, multimodalidade e planejamento
+Memória, recuperação, episódios, swarm, multimodalidade e planejamento
         ↓
 Vita / SQLite / diagnósticos
         ↓
@@ -20,7 +20,10 @@ Ferramentas de auditoria e CI
 |---|---|---|---|
 | Roteamento | `core/constitutional_brain.py` | registra e direciona requisições | núcleo monolítico e dependente de componentes experimentais |
 | Fila | `core/deferred_task_queue.py` | prioridade, retry, capacidade, snapshots | snapshot não é persistência física nem exactly-once |
-| Memória | `RealHierarchicalMemory` no core | armazenamento e fallback SQL parametrizado | busca semântica depende de dependências opcionais |
+| Memória | `core/hierarchical_memory.py` (reexport em `core/constitutional_brain.py`) | armazenamento e fallback SQL parametrizado | busca semântica depende de dependências opcionais |
+| Validação de ferramentas | `core/tool_validator.py` (reexport no core) | valida definições, parâmetros, tipos e orçamento de timeout; consulta a política de permissão | filtros por texto são heurísticos; não é sandbox nem substitui o gate no executor |
+| Recuperação por objetivos | `core/goal_conditioned_retrieval.py` (reexport no core) | filtra e ordena IDs candidatos com prioridades e sinais de relevância ligados a objetivos explícitos | pontuação usa heurísticas simples de palavras-chave e só avalia candidatos fornecidos |
+| Clustering de reminiscência | `core/reminiscence_bump.py` (reexport no core) | calcula agrupamentos temporais, faixas etárias e estatísticas a partir de memórias fornecidas | limiares e razões são heurísticos; não validam uma teoria psicológica nem registros autobiográficos reais |
 | Episódios | `RealEpisodicMemory` no core | episódios, vínculos e médias SQLite | escopo local, sem garantia distribuída |
 | Swarm | `RealSwarmIntelligence` no core | votos e médias observadas | não demonstra inteligência coletiva geral |
 | Multimodal | `VisionProcessor`/`AudioProcessor` | protocolos opcionais e fallbacks explícitos | sem backend não há inferência visual ou transcrição real |
@@ -28,13 +31,21 @@ Ferramentas de auditoria e CI
 | Segurança | `tools/security_triage.py` + Bandit | inventário conservador | não é clearance de segurança |
 | Realidade | `tools/reality_audit.py` | inventário AST e claims documentais | sinaliza riscos, não prova capacidades |
 
+## Compatibilidade das extrações
+
+`core.constitutional_brain` continua reexportando os mesmos objetos para consumidores legados. Classes e métodos mantêm o módulo extraído como proprietário de reflection e dos novos pickles, de modo que `inspect.getmodule()` funcione em import isolado. Pickles pré-extração que apontam para a fachada continuam carregáveis pelos reexports; contratos verificam os dois caminhos.
+
+O inventário de dependências opcionais da auditoria procura marcadores no monólito e nos módulos extraídos descobertos; neste snapshot, lista `psutil` e `FAISS/SentenceTransformers`. Isso é evidência estática de fallback declarado, não confirmação de quais pacotes estão instalados no ambiente.
+
 ## Fronteiras de integração
 
 - O `CentralRouter` coordena componentes, mas não transforma seus nomes em capacidades gerais.
+- O `ToolValidator` valida definições e parâmetros; os filtros textuais são heurísticos e não executam isolamento de código. O gate de permissão no caminho de execução permanece uma fronteira separada.
+- A recuperação por objetivos calcula relevância sobre candidatos e objetivos já fornecidos; não mede qualidade de recuperação no mundo real.
 - O SQLite fornece persistência local para Vita e episódios; concorrência e durabilidade são responsabilidades do consumidor.
 - Backends opcionais são injetados por protocolos pequenos e devem manter estado de disponibilidade explícito.
 - O CI compila módulos, executa contratos, cobertura, mutation testing, Bandit e auditorias.
 
 ## Risco estrutural principal
 
-`core/constitutional_brain.py` concentra aproximadamente 26,6 mil linhas, 267 classes e 843 funções segundo a auditoria atual. Modularização deve ser incremental, orientada por contratos e precedida por evidência local.
+No snapshot local após a revisão independente, `core/constitutional_brain.py` tem 20.369 linhas, 182 classes e 599 funções. A auditoria lista 30 módulos extraídos, com 10.403 linhas no total; esses números descrevem a árvore local medida, não garantem modularidade nem comportamento. A modularização deve continuar incremental, orientada por contratos e precedida por evidência local.

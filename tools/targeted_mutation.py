@@ -39,7 +39,7 @@ TOOL_CACHE_SNAPSHOT = ("test_tool_cache_snapshot_contract.py",)
 TOOL_CACHE_MATH = ("test_math_calculate_resource_limits.py",)
 TOOL_CACHE_STORE = ("test_tool_cache_store_contract.py",)
 TOOL_CACHE_HIT = ("test_tool_cache_hit_contract.py",)
-MEMORY_SQL = ("test_memory_sql_contract.py",)
+MEMORY_SQL = ("test_memory_sql_contract.py", "test_hierarchical_memory_extraction_contract.py")
 EPISODIC_SEARCH_LIMIT = ("test_episodic_memory_search_limits_contract.py",)
 DASHBOARD_NUMBERS = ("test_recovery_diagnostics_contract.py",)
 DEFERRED_SNAPSHOT_FLAG = ("test_deferred_snapshot_flag_contract.py",)
@@ -299,28 +299,28 @@ MUTATIONS = [
     Mutation('jailbreak_squash_view', 'core/jailbreak_detector.py', 'squash = re.sub(r"[^a-z0-9]+", "", deleet)', 'squash = ""', tests=JB),
     Mutation('jailbreak_strong_weight', 'core/jailbreak_detector.py', '("override_en_qualified", D, 1.0,', '("override_en_qualified", D, 0.1,', tests=JB),
     Mutation('jailbreak_detection_counter', 'core/jailbreak_detector.py', 'self.detections_count += 1', 'self.detections_count += 2', tests=JB),
-    Mutation('tool_timeout_minimum_boundary', 'core/constitutional_brain.py', 'not 1 <= timeout <= 60', 'not 0 <= timeout <= 60', tests=TIMEOUT),
-    Mutation('tool_timeout_maximum_boundary', 'core/constitutional_brain.py', 'not 1 <= timeout <= 60', 'not 1 <= timeout <= 61', tests=TIMEOUT),
-    Mutation('tool_timeout_reject_boolean', 'core/constitutional_brain.py', 'isinstance(timeout, bool)', 'False', tests=TIMEOUT),
-    Mutation('tool_timeout_reject_non_integer', 'core/constitutional_brain.py', 'not isinstance(timeout, int)', 'False', tests=TIMEOUT),
+    Mutation('tool_timeout_minimum_boundary', 'core/tool_validator.py', 'not 1 <= timeout <= 60', 'not 0 <= timeout <= 60', tests=TIMEOUT),
+    Mutation('tool_timeout_maximum_boundary', 'core/tool_validator.py', 'not 1 <= timeout <= 60', 'not 1 <= timeout <= 61', tests=TIMEOUT),
+    Mutation('tool_timeout_reject_boolean', 'core/tool_validator.py', 'isinstance(timeout, bool)', 'False', tests=TIMEOUT),
+    Mutation('tool_timeout_reject_non_integer', 'core/tool_validator.py', 'not isinstance(timeout, int)', 'False', tests=TIMEOUT),
     Mutation('tool_overrun_does_not_claim_cancellation', 'core/constitutional_brain.py', '"cancelled": False', '"cancelled": True', tests=TIMEOUT),
     Mutation(
         "tool_params_reject_non_dict",
-        "core/constitutional_brain.py",
+        "core/tool_validator.py",
         'if not isinstance(params, dict):\n            self.log.log_event("TOOL_PARAM_TYPE_MISMATCH", {',
         'if False:\n            self.log.log_event("TOOL_PARAM_TYPE_MISMATCH", {',
         tests=TOOL_PARAMS,
     ),
     Mutation(
         "tool_parameter_accepts_builtin_subclasses",
-        "core/constitutional_brain.py",
+        "core/tool_validator.py",
         "return issubclass(actual_type, expected_class)",
         "return actual_type is expected_class",
         tests=TOOL_PARAMS,
     ),
     Mutation(
         "tool_parameter_int_rejects_bool",
-        "core/constitutional_brain.py",
+        "core/tool_validator.py",
         'if expected_type == "int" and actual_type is bool:',
         "if False:",
         tests=TOOL_PARAMS,
@@ -446,14 +446,14 @@ MUTATIONS = [
     ),
     Mutation(
         "memory_retrieve_rejects_negative_limit",
-        "core/constitutional_brain.py",
+        "core/hierarchical_memory.py",
         'def retrieve(self, query: str, limit: int = 5) -> List[Dict]:\n        """\n        Recuperar memórias via busca semântica (FAISS) ou keyword fallback.\n        Retorna: List[Dict] com similarity, importance, etc.\n        """\n        # FIXED v3.68: Thread-safe with lock\n        if isinstance(limit, bool) or not isinstance(limit, int):\n            raise TypeError("limit must be an integer")\n        if limit < 0:',
         'def retrieve(self, query: str, limit: int = 5) -> List[Dict]:\n        """\n        Recuperar memórias via busca semântica (FAISS) ou keyword fallback.\n        Retorna: List[Dict] com similarity, importance, etc.\n        """\n        # FIXED v3.68: Thread-safe with lock\n        if isinstance(limit, bool) or not isinstance(limit, int):\n            raise TypeError("limit must be an integer")\n        if False:',
         tests=MEMORY_SQL,
     ),
     Mutation(
         "memory_retrieve_rejects_boolean_limit",
-        "core/constitutional_brain.py",
+        "core/hierarchical_memory.py",
         'def retrieve(self, query: str, limit: int = 5) -> List[Dict]:\n        """\n        Recuperar memórias via busca semântica (FAISS) ou keyword fallback.\n        Retorna: List[Dict] com similarity, importance, etc.\n        """\n        # FIXED v3.68: Thread-safe with lock\n        if isinstance(limit, bool)',
         'def retrieve(self, query: str, limit: int = 5) -> List[Dict]:\n        """\n        Recuperar memórias via busca semântica (FAISS) ou keyword fallback.\n        Retorna: List[Dict] com similarity, importance, etc.\n        """\n        # FIXED v3.68: Thread-safe with lock\n        if False',
         tests=MEMORY_SQL,
