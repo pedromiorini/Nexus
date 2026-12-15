@@ -6,7 +6,7 @@
     "extracted_modules": [
       {
         "path": "core/cognitivo/__init__.py",
-        "lines": 168,
+        "lines": 182,
         "classes": 0,
         "functions": 2
       },
@@ -125,6 +125,12 @@
         "functions": 12
       },
       {
+        "path": "core/cognitivo/swarm_intelligence.py",
+        "lines": 151,
+        "classes": 6,
+        "functions": 6
+      },
+      {
         "path": "core/cognitivo/temporal_reasoning.py",
         "lines": 343,
         "classes": 4,
@@ -185,9 +191,9 @@
         "functions": 6
       }
     ],
-    "core_lines": 20369,
-    "classes": 182,
-    "functions": 599,
+    "core_lines": 20256,
+    "classes": 176,
+    "functions": 593,
     "pass_only_functions": [],
     "constant_return_functions": [
       {
@@ -331,7 +337,7 @@
         "examples": [
           "class RealNeuroSymbolicReasoning:",
           "class RealCognitiveBudgetEnforcer:",
-          "class RealSwarmIntelligence:"
+          "class RealMultimodalSystem:"
         ]
       }
     ]
