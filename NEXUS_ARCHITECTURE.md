@@ -19,6 +19,7 @@ Ferramentas de auditoria e CI
 | Área | Local | Responsabilidade observada | Limite |
 |---|---|---|---|
 | Roteamento | `core/constitutional_brain.py` | registra e direciona requisições | núcleo monolítico e dependente de componentes experimentais |
+| Budget cognitivo | `core/cognitive_budget.py` (reexportado pela fachada) | tipos de recurso, limites/uso em memória, sessão, consulta e incremento | `request_budget` consulta sem consumir; `consume` incrementa sem aplicar o limite; sem persistência |
 | Fila | `core/deferred_task_queue.py` | prioridade, retry, capacidade, snapshots | snapshot não é persistência física nem exactly-once |
 | Memória | `core/hierarchical_memory.py` (reexport em `core/constitutional_brain.py`) | armazenamento e fallback SQL parametrizado | busca semântica depende de dependências opcionais |
 | Validação de ferramentas | `core/tool_validator.py` (reexport no core) | valida definições, parâmetros, tipos e orçamento de timeout; consulta a política de permissão | filtros por texto são heurísticos; não é sandbox nem substitui o gate no executor |
@@ -35,6 +36,8 @@ Ferramentas de auditoria e CI
 
 `core.constitutional_brain` continua reexportando os mesmos objetos para consumidores legados. Isso inclui `VoteType`, `AgentPerspective`, `Vote`, `SwarmDecision`, `SwarmAgent` e `RealSwarmIntelligence`. Classes e métodos mantêm o módulo extraído como proprietário de reflection e dos novos pickles, de modo que `inspect.getmodule()` funcione em import isolado. Pickles pré-extração que apontam para a fachada continuam carregáveis pelos reexports; contratos verificam os dois caminhos.
 
+`ResourceType` e `RealCognitiveBudgetEnforcer` são definidos em `core.cognitive_budget` e reexportados como os mesmos objetos por `core.constitutional_brain`. Reflection e novos pickles usam o módulo extraído; pickles anteriores que apontam para a fachada continuam carregáveis pelos reexports, conforme contrato.
+
 O inventário de dependências opcionais da auditoria procura marcadores no monólito e nos módulos extraídos descobertos; neste snapshot, lista `psutil` e `FAISS/SentenceTransformers`. Isso é evidência estática de fallback declarado, não confirmação de quais pacotes estão instalados no ambiente.
 
 ## Fronteiras de integração
@@ -48,4 +51,4 @@ O inventário de dependências opcionais da auditoria procura marcadores no mon�
 
 ## Risco estrutural principal
 
-No snapshot local após a revisão independente, `core/constitutional_brain.py` tem 20.256 linhas, 176 classes e 593 funções. A auditoria lista 31 módulos extraídos, com 10.568 linhas no total; esses números descrevem a árvore local medida, não garantem modularidade nem comportamento. A modularização deve continuar incremental, orientada por contratos e precedida por evidência local.
+Neste snapshot local após a extração, `core/constitutional_brain.py` tem 20.216 linhas, 174 classes e 588 funções. A auditoria lista 32 módulos extraídos, com 10.621 linhas no total; esses números descrevem a árvore local medida, não garantem modularidade nem comportamento. A modularização deve continuar incremental, orientada por contratos e precedida por evidência local.

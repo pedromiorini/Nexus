@@ -5,6 +5,12 @@
   "static_evidence": {
     "extracted_modules": [
       {
+        "path": "core/cognitive_budget.py",
+        "lines": 53,
+        "classes": 2,
+        "functions": 5
+      },
+      {
         "path": "core/cognitivo/__init__.py",
         "lines": 182,
         "classes": 0,
@@ -191,9 +197,9 @@
         "functions": 6
       }
     ],
-    "core_lines": 20256,
-    "classes": 176,
-    "functions": 593,
+    "core_lines": 20216,
+    "classes": 174,
+    "functions": 588,
     "pass_only_functions": [],
     "constant_return_functions": [
       {
@@ -212,7 +218,6 @@
       "RealAdversarialRobustnessLayer.get_robustness_report",
       "RealAdversarialRobustnessLayer.get_statistics",
       "RealAttentionRoutingSystem.get_statistics",
-      "RealCognitiveBudgetEnforcer.get_status",
       "RealCollaborativeIntelligenceEngine.get_statistics",
       "RealConsciousnessSystem.get_self_knowledge",
       "RealConsciousnessSystem.get_statistics",
@@ -336,8 +341,8 @@
         "occurrences": 63,
         "examples": [
           "class RealNeuroSymbolicReasoning:",
-          "class RealCognitiveBudgetEnforcer:",
-          "class RealMultimodalSystem:"
+          "class RealMultimodalSystem:",
+          "class RealToolUse:"
         ]
       }
     ]
