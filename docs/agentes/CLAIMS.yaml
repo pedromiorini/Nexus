@@ -1,18 +1,4 @@
 # Claims (leases): vivem só no branch do PR aberto; o último commit do PR remove o claim antes do merge (§9C.3, v3.4.2).
 # Dois claims ativos não podem cobrir o mesmo arquivo. Prazo máximo recomendado: 72 h.
 schema_version: 1
-claims:
-  - agente: axis
-    tarefa: "Extração local de CognitiveEmpathizer, contrato e documentação; abrir draft PR sem merge"
-    arquivos:
-      - core/constitutional_brain.py
-      - core/cognitive_empathizer.py
-      - test_cognitive_empathizer_extraction_contract.py
-      - CONTINUATION.md
-      - NEXUS_ARCHITECTURE.md
-      - NEXUS_DECISIONS.md
-      - NEXUS_EVIDENCE.md
-      - AUDIT_REALITY_REPORT.md
-      - audit_reality.json
-      - docs/agentes/CLAIMS.yaml
-    expira_em: "2026-12-18T12:00:00-03:00"
+claims: []
