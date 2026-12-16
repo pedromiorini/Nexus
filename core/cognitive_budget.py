@@ -6,14 +6,12 @@ from typing import Dict
 
 __all__ = ["ResourceType", "RealCognitiveBudgetEnforcer"]
 
-
 class ResourceType(Enum):
     REASONING_CYCLES = "reasoning_cycles"
     MEMORY_RETRIEVALS = "memory_retrievals"
     TIME_SECONDS = "time_seconds"
     MEMORY_BYTES = "memory_bytes"
     LOG_ENTRIES = "log_entries"
-
 
 class RealCognitiveBudgetEnforcer:
     """POST28: Cognitive Budget Enforcer - CONSOLIDADO"""
@@ -36,12 +34,14 @@ class RealCognitiveBudgetEnforcer:
 
     def request_budget(self, resource_type: ResourceType, amount: int) -> bool:
         """Requisitar budget"""
-        if self.usage[resource_type] + amount <= self.limits[resource_type]:
-            return True
-        return False
+        if isinstance(amount, bool) or not isinstance(amount, int) or amount < 0:
+            raise TypeError("amount must be a non-negative int")
+        return self.usage[resource_type] + amount <= self.limits[resource_type]
 
     def consume(self, resource_type: ResourceType, amount: float):
         """Consumir budget"""
+        if isinstance(amount, bool) or not isinstance(amount, (int, float)) or amount < 0 or amount != amount or abs(amount) == float("inf"):
+            raise TypeError("amount must be a finite non-negative number")
         self.usage[resource_type] += amount
 
     def get_status(self) -> Dict:
