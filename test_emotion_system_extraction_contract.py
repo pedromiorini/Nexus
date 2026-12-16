@@ -32,13 +32,13 @@ PUBLIC_NAMES = (
     "RealEmotionSystem",
 )
 BASE_CLASS_AST_SHA256 = {
-    "EmotionType": "73ffdb2a2603c6a6b1f09367c4fe02e4be816762d47bb40b0245062af4820038",
-    "EmotionalState": "e9e25ffc526ce51ca9696ac6bd707c922b789e79898886551f0b54b23e17fda6",
-    "EmotionalTrigger": "89dcf90d0ebc7499e54ed3667cf4d4215270b482a9747e627f8ffe92160ff696",
-    "EmotionTransition": "19e2af52951c183dfad6285ce7937fb30c70278de5e7b811925edeae1d729d3b",
-    "EmotionRecognizer": "b55af4eff6eabb7cf18c81241d5f943a7b1c5b082f84995d878f73bd8eaf7584",
-    "EmotionPredictor": "e6f6dbfc1515dd670dbf7c63863a518ffbaffc84c0c273113d877172c9dba11b",
-    "RealEmotionSystem": "ca3fc852650778ad5a2d2fe99cf1bef65400088b96ef434bec533c5810ddec20",
+    "EmotionType": "b138453cd8c96d7b9fc7f61abd4db5c4c89bee1a1ba0281dc04d504f686a8b55",
+    "EmotionalState": "7db8669bbc51fa8587769ca224d16f9212a7c081bb1a5b45f61fe487cb5f3711",
+    "EmotionalTrigger": "7599124fde84b111a1bca1a09ce6c7ad0229cbae5f31137cbcec3bf25a12ac33",
+    "EmotionTransition": "f7adbec2a255fe81506ed7eef87f459e0ab23acd23a94a44a33d076e5a7c7a14",
+    "EmotionRecognizer": "6e65d250f9ac55eaf2364f04462df819896c887edbf6c1b36d13c0bc9342f7eb",
+    "EmotionPredictor": "2f625af1a4c62bfa23d2870ea0f001dea525bc4d94a3274410dd02cbaab41c6e",
+    "RealEmotionSystem": "ab2a40fec1b817ddce0c7d0a782d7eb4b852154b6f98daa19c203a30e063847a",
 }
 LEGACY_STATE_PICKLE = (
     'gASVLwEAAAAAAACMGWNvcmUuY29uc3RpdHV0aW9uYWxfYnJhaW6UjA5FbW90aW9uYWxTdGF0ZZSTlCmBlH2UKIwIYWdlbnRf'
@@ -76,6 +76,37 @@ def _extracted():
     if spec is None:
         raise AssertionError("core.emotion_system must be importable")
     return importlib.import_module("core.emotion_system")
+
+
+def _normalized_docstring_whitespace(node):
+    normalized = copy.deepcopy(node)
+    for child in ast.walk(normalized):
+        if isinstance(child, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and child.body:
+            first = child.body[0]
+            if (
+                isinstance(first, ast.Expr)
+                and isinstance(first.value, ast.Constant)
+                and isinstance(first.value.value, str)
+            ):
+                first.value.value = "\n".join(
+                    line.rstrip(" \t") for line in first.value.value.split("\n")
+                )
+    return normalized
+
+
+def _canonical_ast(node):
+    if isinstance(node, ast.AST):
+        return (
+            type(node).__name__,
+            tuple(
+                (name, _canonical_ast(value))
+                for name, value in ast.iter_fields(node)
+                if name != "type_params"
+            ),
+        )
+    if isinstance(node, (list, tuple)):
+        return tuple(_canonical_ast(value) for value in node)
+    return node
 
 
 def _synthetic_pickle_values(module):
@@ -146,7 +177,7 @@ class EmotionSystemExtractionContractTests(unittest.TestCase):
         self.assertTrue(issubclass(legacy.RequestType, Enum))
         self.assertTrue(issubclass(legacy.ModuleType, Enum))
 
-    def test_moved_class_ast_matches_base_after_docstring_whitespace_normalization(self):
+    def test_moved_class_ast_matches_base_after_canonical_normalization(self):
         source = (ROOT / "core" / "emotion_system.py").read_text(encoding="utf-8")
         definitions = {
             node.name: node
@@ -156,20 +187,9 @@ class EmotionSystemExtractionContractTests(unittest.TestCase):
         self.assertEqual(set(definitions), set(BASE_CLASS_AST_SHA256))
         for name, expected in BASE_CLASS_AST_SHA256.items():
             with self.subTest(name=name):
-                normalized = copy.deepcopy(definitions[name])
-                for node in ast.walk(normalized):
-                    if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and node.body:
-                        first = node.body[0]
-                        if (
-                            isinstance(first, ast.Expr)
-                            and isinstance(first.value, ast.Constant)
-                            and isinstance(first.value.value, str)
-                        ):
-                            first.value.value = "\n".join(
-                                line.rstrip(" \t") for line in first.value.value.split("\n")
-                            )
+                normalized = _normalized_docstring_whitespace(definitions[name])
                 actual = hashlib.sha256(
-                    ast.dump(normalized, include_attributes=False).encode()
+                    repr(_canonical_ast(normalized)).encode()
                 ).hexdigest()
                 self.assertEqual(actual, expected)
 
