@@ -9,7 +9,7 @@ bandit_low: 139
 
 ## Extração de CognitiveEmpathizer — validação local 2026-12-16
 
-Base/HEAD `7a0f9200fcd2676f1914db14fc13c6bd1bef29c9`, branch `work/continuation-after-271-20261216`. `CognitiveEmpathizer` vive em `core/cognitive_empathizer.py`, com marcador de descoberta `# NEXUS_EXTRACTED_CORE_MODULE`; `core.constitutional_brain` reexporta o mesmo objeto. O módulo importa sem a fachada, os novos pickles usam o módulo extraído e o fixture protocol 4 com o caminho legado continua carregável. `RealEmpathySystem` e as demais classes do monólito permanecem inalterados.
+Base `7a0f9200fcd2676f1914db14fc13c6bd1bef29c9`, commit local `e77dc8e623335d4a9f7d83bb1e22811afe278f31`, branch `work/continuation-after-271-20261216`. O primeiro commit inclui o claim ativo da §9C. `CognitiveEmpathizer` vive em `core/cognitive_empathizer.py`, com marcador de descoberta `# NEXUS_EXTRACTED_CORE_MODULE`; `core.constitutional_brain` reexporta o mesmo objeto. O módulo importa sem a fachada, os novos pickles usam o módulo extraído e o fixture protocol 4 com o caminho legado continua carregável. `RealEmpathySystem` e as demais classes do monólito permanecem inalterados.
 
 O contrato verifica ToM ausente, modelo ausente/vazio, valores-padrão, modelo presente, identidade dos campos retornados, ordem da primeira crença e strings exatas. Na base sem extração, o contrato registrou 6 falhas e 1 erro estruturais, com a caracterização legada aprovada; após a extração passou 8/8. O teste adicional de descoberta teve RED (1 falha) antes do marcador e passou após adicioná-lo. O contrato com `test_reality_audit.py`, `test_reality_audit_cognitivo_contract.py` e `test_reality_audit_extracted_dependency_contract.py` passou 34/34.
 
@@ -17,7 +17,7 @@ A suíte completa `PYTHONPATH=. NEXUS_AUDIT_DB=/tmp/nexus-cognitive-empathizer-r
 
 `tools/agente/artefatos_drift.sh "$PWD"` retornou exit 7 (`DRIFT: relatorios de realidade`) ao comparar os relatórios locais ainda não staged com HEAD. Em cópia temporária, a regeneração foi byte-idêntica aos dois arquivos de trabalho; o gate não apontou drift em `SECURITY_TRIAGE.md`. Os relatórios gerados incluem `core/cognitive_empathizer.py` com 73 linhas, 1 classe e 3 funções.
 
-Limites: evidência local em Python 3.12, sem CI hospedada nem execução em Python 3.11/3.13 ou mutation testing específico. A classe monta respostas a partir dos dados fornecidos e de templates; isto não demonstra inferência real de estados mentais, empatia validada ou eficácia em produção. Sem stage, commit ou publicação.
+Limites: evidência local em Python 3.12, sem CI hospedada nem execução em Python 3.11/3.13 ou mutation testing específico. A classe monta respostas a partir dos dados fornecidos e de templates; isto não demonstra inferência real de estados mentais, empatia validada ou eficácia em produção. Commit local presente; sem push, PR ou merge.
 
 ## Extração do sistema emocional — validação local 2026-12-15
 

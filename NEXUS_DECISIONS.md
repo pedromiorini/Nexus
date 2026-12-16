@@ -329,7 +329,7 @@
 
 ## D-035 — Extração local de `CognitiveEmpathizer` com fachada compatível
 
-- **Status:** candidata local na branch `work/continuation-after-271-20261216`, baseada em `7a0f9200fcd2676f1914db14fc13c6bd1bef29c9`; não staged nem commitada.
+- **Status:** commit local `e77dc8e623335d4a9f7d83bb1e22811afe278f31` na branch `work/continuation-after-271-20261216`, baseada em `7a0f9200fcd2676f1914db14fc13c6bd1bef29c9`; o commit inicial inclui o claim ativo da §9C. Push e draft PR ainda pendentes.
 - **Decisão:** definir `CognitiveEmpathizer` em `core/cognitive_empathizer.py` e reexportar pela fachada `core.constitutional_brain` o mesmo objeto. A mudança move a definição, sem alterar o contrato observado nem o wiring de `RealEmpathySystem`.
 - **Contexto:** o módulo requer apenas `typing`, importa sem carregar a fachada e recebe o ToM por injeção. A busca de produção no checkout encontrou `RealEmpathySystem` como consumidor; ele permanece no monólito.
 - **Evidência:** `test_cognitive_empathizer_extraction_contract.py` cobre a descoberta pelo inventário da auditoria, identidade/reflection, import isolado, comportamento e pickles legados/novos. A comparação AST coincide com a base após normalizar whitespace final apenas nos docstrings. O contrato mais os três grupos de auditoria passaram 34/34; a suíte completa passou 2.022 testes, 9 skips e 5 expected failures. Ruff, compilação e `git diff --check` passaram.
