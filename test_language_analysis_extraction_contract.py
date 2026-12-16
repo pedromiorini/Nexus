@@ -359,7 +359,7 @@ class LanguageAnalysisExtractionContractTests(unittest.TestCase):
         self.assertEqual(result.speech_acts, ["directive"])
         self.assertEqual(result.implicatures, ["possible_underspecification"])
         self.assertEqual(result.discourse_relations, [])
-        self.assertEqual(result.confidence, 0.85)
+        self.assertAlmostEqual(result.confidence, 0.85)
         self.assertEqual(result.timestamp, 1234.5)
         self.assertIs(system.analyses[-1], result)
         self.assertEqual(system.total_analyses, 1)
