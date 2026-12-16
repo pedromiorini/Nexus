@@ -18,7 +18,7 @@ from tools.reality_audit import extracted_module_files
 
 ROOT = Path(__file__).resolve().parent
 PUBLIC_NAMES = ("CognitiveEmpathizer",)
-BASE_CLASS_AST_SHA256 = "78b8e109bc2be0f6a6449b61ad3155c9687adfe620869558adcf50607a50a776"
+BASE_CLASS_AST_SHA256 = "db5a99ca997292487562f610cb6d90b46a563cda8a4bc9871b557f2d8ea2373c"
 LEGACY_PICKLE = (
     "gASVQwAAAAAAAACMGWNvcmUuY29uc3RpdHV0aW9uYWxfYnJhaW6UjBNDb2duaXRpdmVFbXBhdGhpemVylJOUKYGUfZSMA3RvbZROc2Iu"
 )
@@ -73,6 +73,21 @@ def _normalized_docstring_whitespace(node):
                     line.rstrip(" \t") for line in first.value.value.split("\n")
                 )
     return normalized
+
+
+def _canonical_ast(node):
+    if isinstance(node, ast.AST):
+        return (
+            type(node).__name__,
+            tuple(
+                (name, _canonical_ast(value))
+                for name, value in ast.iter_fields(node)
+                if name != "type_params"
+            ),
+        )
+    if isinstance(node, (list, tuple)):
+        return tuple(_canonical_ast(value) for value in node)
+    return node
 
 
 class CognitiveEmpathizerExtractionContractTests(unittest.TestCase):
@@ -137,7 +152,7 @@ class CognitiveEmpathizerExtractionContractTests(unittest.TestCase):
         self.assertEqual(set(definitions), set(PUBLIC_NAMES))
         normalized = _normalized_docstring_whitespace(definitions["CognitiveEmpathizer"])
         actual = hashlib.sha256(
-            ast.dump(normalized, include_attributes=False).encode()
+            repr(_canonical_ast(normalized)).encode()
         ).hexdigest()
         self.assertEqual(actual, BASE_CLASS_AST_SHA256)
 
