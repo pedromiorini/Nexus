@@ -11,6 +11,12 @@
         "functions": 5
       },
       {
+        "path": "core/cognitive_empathizer.py",
+        "lines": 73,
+        "classes": 1,
+        "functions": 3
+      },
+      {
         "path": "core/cognitivo/__init__.py",
         "lines": 182,
         "classes": 0,
@@ -221,9 +227,9 @@
         "functions": 6
       }
     ],
-    "core_lines": 19176,
-    "classes": 159,
-    "functions": 552,
+    "core_lines": 19109,
+    "classes": 158,
+    "functions": 549,
     "pass_only_functions": [],
     "constant_return_functions": [
       {
