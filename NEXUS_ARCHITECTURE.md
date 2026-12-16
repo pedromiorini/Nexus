@@ -22,6 +22,7 @@ Ferramentas de auditoria e CI
 | Budget cognitivo | `core/cognitive_budget.py` (reexportado pela fachada) | tipos de recurso, limites/uso em memória, sessão, consulta e incremento | `request_budget` consulta sem consumir; `consume` incrementa sem aplicar o limite; sem persistência |
 | Geração de perguntas | `core/question_generator.py` (reexportado pela fachada) | dataclass `Question` e geração por templates de perguntas iniciais e follow-up | escolha usa aleatoriedade pseudoaleatória; `previous_answer` não afeta o follow-up |
 | Processamento discursivo | `core/discourse_processor.py` (reexportado por `core.constitutional_brain`) | `DiscourseStructure` e relações entre segmentos | relações por marcadores lexicais e coerência por overlap de tokens; referência a RST não significa parser formal |
+| Análise linguística | `core/language_analysis.py` (tipos reexportados por `core.constitutional_brain`; `RealLanguageUnderstandingSystem` permanece no core) | dataclasses `LanguageAnalysis`/`IntentRecognition`, `SemanticParser` e `PragmaticsAnalyzer` | heurísticas lexicais, não parsers formais; contexto não altera implicaturas e `theory_of_mind` é armazenado, mas não usado |
 | Fila | `core/deferred_task_queue.py` | prioridade, retry, capacidade, snapshots | snapshot não é persistência física nem exactly-once |
 | Memória | `core/hierarchical_memory.py` (reexport em `core/constitutional_brain.py`) | armazenamento e fallback SQL parametrizado | busca semântica depende de dependências opcionais |
 | Validação de ferramentas | `core/tool_validator.py` (reexport no core) | valida definições, parâmetros, tipos e orçamento de timeout; consulta a política de permissão | filtros por texto são heurísticos; não é sandbox nem substitui o gate no executor |
@@ -44,6 +45,8 @@ Ferramentas de auditoria e CI
 
 `DiscourseStructure` e `DiscourseProcessor` são definidos em `core.discourse_processor` e reexportados como os mesmos objetos por `core.constitutional_brain`; o consumidor interno continua sendo `RealLanguageUnderstandingSystem`. Reflection e novos pickles usam o módulo extraído; pickles pré-extração que apontam para a fachada continuam carregáveis pelo reexport, conforme contrato.
 
+`LanguageAnalysis`, `IntentRecognition`, `SemanticParser` e `PragmaticsAnalyzer` são definidos em `core.language_analysis` e reexportados como os mesmos objetos por `core.constitutional_brain`. O módulo extraído importa sem carregar a fachada; reflection e novos pickles usam `core.language_analysis`, enquanto pickles antigos pela fachada continuam carregáveis. `RealLanguageUnderstandingSystem` e seu uso de `DiscourseProcessor` permanecem no core; os contratos cobrem identidade, compatibilidade e comportamento heurístico existente.
+
 O inventário de dependências opcionais da auditoria procura marcadores no monólito e nos módulos extraídos descobertos; neste snapshot, lista `psutil` e `FAISS/SentenceTransformers`. Isso é evidência estática de fallback declarado, não confirmação de quais pacotes estão instalados no ambiente.
 
 ## Fronteiras de integração
@@ -57,4 +60,4 @@ O inventário de dependências opcionais da auditoria procura marcadores no mon�
 
 ## Risco estrutural principal
 
-Na auditoria local repetida em 2026-12-15 após esta extração, `core/constitutional_brain.py` tem 20.012 linhas, 170 classes e 581 funções. A auditoria lista 34 módulos extraídos, com 10.844 linhas no total; esses números descrevem a árvore local medida, não garantem modularidade nem comportamento. A modularização deve continuar incremental, orientada por contratos e precedida por evidência local.
+Na auditoria local repetida em 2026-12-15 após esta extração, `core/constitutional_brain.py` tem 19.746 linhas, 166 classes e 568 funções. A auditoria lista 35 módulos extraídos, com 11.131 linhas no total; `core/language_analysis.py` está incluído (287 linhas, 4 classes e 13 funções). Esses números descrevem a árvore local medida, não garantem modularidade nem comportamento. A modularização deve continuar incremental, orientada por contratos e precedida por evidência local.
