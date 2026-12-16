@@ -4,19 +4,19 @@
 
 ## Evidência estrutural
 
-O núcleo analisado possui **19746 linhas**, **166 classes** e **568 funções**. Foram encontrados **0** métodos compostos apenas por `pass`, **2** funções com retorno constante simples e **31** marcadores de testes embutidos.
+O núcleo analisado possui **19176 linhas**, **159 classes** e **552 funções**. Foram encontrados **0** métodos compostos apenas por `pass`, **2** funções com retorno constante simples e **31** marcadores de testes embutidos.
 
 | Área | Resultado | Interpretação |
 |---|---:|---|
 | Testes embutidos marcados | 31 | Evidência de demos internas, não de capacidade geral |
 | Funções somente com `pass` | 0 | Lacunas explícitas que exigem revisão |
 | Funções com retorno constante (estrito: só literais) | 2 | Possíveis heurísticas, stubs ou simplificações |
-| Funções que retornam dict/list/tuple literal com valores dinâmicos | 38 | Em geral getters e estatísticas; não são stubs por si só |
+| Funções que retornam dict/list/tuple literal com valores dinâmicos | 37 | Em geral getters e estatísticas; não são stubs por si só |
 | Padrões proibidos de alegação no código (gate: zero) | 0 | Cobre só as frases listadas em CODE_OVERCLAIMS; não significa ausência de linguagem de capacidade |
 | Frases fortes de capacidade no código (inventário; só pode diminuir) | 51 | Ênfase "REAL <Capacidade>", "REAL e FUNCIONAL", "100% funcional"; limite em test_reality_audit.py |
 | Terminologia científica no código (informativo) | 241 | Nomes de constructos modelados; não são alegações por si só |
 | Classes com prefixo Real (identificadores) | 63 | Nome histórico; renomear exige alias de compatibilidade |
-| Módulos extraídos nas varreduras de alegações e evidência estrutural | 35 (11131 linhas) | Listados separadamente; métricas do núcleo contam somente o monólito |
+| Módulos extraídos nas varreduras de alegações e evidência estrutural | 36 (11731 linhas) | Listados separadamente; métricas do núcleo contam somente o monólito |
 | Dependências opcionais sinalizadas | 2 (psutil, FAISS/SentenceTransformers) | Fallbacks podem alterar o comportamento |
 
 ## Alegações (README e código-fonte)
