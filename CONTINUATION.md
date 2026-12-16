@@ -7,6 +7,13 @@ tests: CURRENT_TESTS
 bandit_low: 139
 -->
 
+## Correção pós-CI da PR #270 — 2026-12-15
+
+- **Estado remoto verificado:** a draft PR #270 continua aberta contra `main`, no head `f5a1b5960dc97a2ce107b63329e58eaadc647d83`. No run hospedado `49670345389`, o gate `Contract and regression gate` falhou em um único teste após 1.997 testes: `test_real_language_system_keeps_extracted_components_and_discourse_facade` comparou igualdade exata e recebeu `0.8500000000000001` em vez de `0.85`. Os demais seis checks passaram; `Final state attestation` foi ignorado. Nenhum código de produção falhou.
+- **Correção isolada:** o teste agora usa `assertAlmostEqual` para a média de floats; a lógica de produção e a semântica da confiança não mudaram. O check falhou em Python 3.11.18; a reprodução local e a suíte foram executadas em Python 3.12.3.
+- **Validação local:** o teste focalizado passou 1/1; `PYTHONPATH=. NEXUS_AUDIT_DB=/tmp/nexus_language_ci_fix_full.sqlite3 LC_ALL=C PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -p 'test_*.py'` passou 1.997 testes em 181,093 s, saída 0, com 9 skips e 5 expected failures. Ruff no contrato, `git diff --check` e `tools/agente/pins_teste.sh` passaram (`OK: sem pins`).
+- **Registro Git e limites:** correção de teste commitada em `6f56d2d19175f63afeedfa05ea3a7a7dc3aef32c`, sobre o head anterior da PR. A atualização da draft PR e os checks no novo head ainda são os próximos passos; não houve merge.
+
 ## Rodada local — extração de análise linguística — 2026-12-15
 
 - **Base, branch e escopo:** `origin/main` no hash `5e0ddfd46e7d7aa2ad5456925804cdfef42f6640`; worktree `/workspace/Nexus-language-analysis-extraction-20261215`, branch `feat/language-analysis-extraction-20261215`. Autorização: extração local isolada, testes e documentação necessários. Sem stage, commit, push, PR, merge ou alteração em `main`; o bloco `NEXUS-CURRENT-STATE` foi preservado.
