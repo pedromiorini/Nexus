@@ -7,6 +7,14 @@ tests: CURRENT_TESTS
 bandit_low: 139
 -->
 
+## Extração do sistema emocional — validação local 2026-12-15
+
+Base `a6d7a8280ef01f3fac9526f93954f0cdcc76527a`, branch `feat/emotion-extraction-20261216`, worktree isolada. `EmotionType`, três dataclasses, `EmotionRecognizer`, `EmotionPredictor` e `RealEmotionSystem` foram movidos para `core/emotion_system.py`; a fachada reexporta os mesmos objetos. As sete classes têm AST equivalente à base após normalizar somente whitespace final em docstrings; essa limpeza preserva a lógica e permite passar `git diff --check`. Na produção do checkout não foram encontrados consumidores diretos preexistentes fora da fachada; `RealEmpathySystem` segue consumidor interno. O contrato novo é consumidor de teste externo intencional. `RealEmotionalMemoryWeighting` continua independente e lê campos do estado estruturalmente, sem importar o novo módulo.
+
+O contrato `test_emotion_system_extraction_contract.py` teve RED estrutural na base (10 testes: 8 falhas, 1 erro e 1 caracterização legada aprovada) e passou 10/10 no candidato. Verifica import isolado, identidade/reflection, comportamento, integração e pickle: um fixture histórico pré-extração para `EmotionalState` (incluindo a referência a `EmotionType`), seis payloads sintéticos com caminho legado para os outros símbolos e round-trips novos para os sete. `test_emotional_memory_weighting_contract.py` passou 24/24. A suíte completa executada antes da ampliação de cobertura de pickle passou 2.007 testes em 177,257 s (9 skips, 5 expected failures); após a ampliação, contratos focados e consistência documental passaram 78/78 em 8,670 s. Ruff no contrato, `py_compile`, `git diff --check` e Bandit focal no módulo passaram; a repetição final da auditoria está registrada em `CONTINUATION.md`.
+
+O snapshot medido pela auditoria registra 19.176 linhas, 159 classes e 552 funções no monólito; 36 módulos extraídos/11.731 linhas; `core/emotion_system.py` com 600 linhas, 7 classes e 16 funções. As heurísticas não são medidas psicológicas validadas nem diagnóstico. Sem CI hospedada, Python 3.11/3.13 ou mutation testing específico; sem stage, commit ou publicação.
+
 ## Extração do processamento discursivo — validação local 2026-12-15
 
 Base `0d20477cc605d295619fc9dfaab0172f8301a55e` (`origin/main`/HEAD no clone isolado `/workspace/Nexus-next-extraction-map-2-20261215`), HEAD detached. `DiscourseStructure` e `DiscourseProcessor` foram extraídos para `core/discourse_processor.py`, com reexports na fachada; `RealLanguageUnderstandingSystem` continua consumidor. O contrato confirmou reflexão, pickles antigos/novos, identidade dos reexports e import isolado. AST executável dos métodos/docstrings coincide com a base; a comparação de 533 casos determinísticos não encontrou diferenças.

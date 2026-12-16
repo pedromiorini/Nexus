@@ -161,6 +161,12 @@
         "functions": 4
       },
       {
+        "path": "core/emotion_system.py",
+        "lines": 600,
+        "classes": 7,
+        "functions": 16
+      },
+      {
         "path": "core/goal_conditioned_retrieval.py",
         "lines": 282,
         "classes": 3,
@@ -215,9 +221,9 @@
         "functions": 6
       }
     ],
-    "core_lines": 19746,
-    "classes": 166,
-    "functions": 568,
+    "core_lines": 19176,
+    "classes": 159,
+    "functions": 552,
     "pass_only_functions": [],
     "constant_return_functions": [
       {
@@ -244,7 +250,6 @@
       "RealCuriositySystem.get_statistics",
       "RealDistributedConsensusProtocol.get_statistics",
       "RealEmbodiedCognitionSystem.get_statistics",
-      "RealEmotionSystem.get_statistics",
       "RealEmpathySystem.get_statistics",
       "RealEthicalReasoningEngine.get_statistics",
       "RealExplainabilityEngine.get_statistics",
