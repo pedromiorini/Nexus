@@ -32,13 +32,25 @@ from test_cognitivo_mutation_parallel_contract import Project, synthetic_catalog
 from tools import cognitivo_mutation as cm  # noqa: E402
 from tools.targeted_mutation import COPY_IGNORE  # noqa: E402
 
-IDENTITY_SHA256 = "b49a83470119136e03b203f7181a1eda98df66ebfbb79019bd8a3214cd889f83"
-REPLACEMENT_SHA256_EXCEPT_KWARGS = "7a2339a0c870cf81b920db92b0d2dfe23899fbb2752ea5029c6f9230e009de78"
+IDENTITY_SHA256 = "97f9593b020481a4bb62c60ca9ac44634668b69929ac5d21b1e83817a0b7e90d"
+REPLACEMENT_SHA256_EXCEPT_KWARGS = "2606d55b4c9ae17a5a41185382be29b4d3ee0390b64d07e8f3efc98b107ce524"
 PINNED_N9 = {
     "test_cognitivo_mutation_parallel_contract.py":
         "856106ddfd54430fc4d71ab05c9e6b6e0abfc58c6102c6d66e7bc7a073bd50c5",
     "test_ci_gate_shard_contract.py":
         "9ffa6a6cddebc57a55da41cdb8fb6bcd27b434f103baddbf9c8bf62955b1a2e1",
+    "test_deferred_task_snapshot.py":
+        "4da64c559161ba682822f23d48a93f63757032f9d5184a48a039705ca4e2c43f",
+    "test_router_budget_swarm_contract.py":
+        "166fd23fc9d95b2b4974c9ff25f7d62af6c2df00eea86f08b4a6fbe4994ff863",
+    "test_router_fail_closed_contract.py":
+        "384127ffed2d6527e0d123a71760e0a92499397d53e6d64bb00f50734adbe40b",
+    "test_router_review_addendum_contract.py":
+        "0fef73722637a6d3c559bf210c0bbf4862901b4a882941c26c8ac69d2bc97458",
+    "test_router_episodic_memory_bridge_contract.py":
+        "6404446c75fe0fb31537cd4203268b56717e83659846353f1d2e1c2307e7f79d",
+    "test_router_episodic_memory_bridge_e1_e6_red_contract.py":
+        "0a5324cb32e88199310f32c963803127fea9456b035308f08f98eaa133c968c1",
 }
 
 # Pins de EXISTING_TEST_SHA256 na base 10479ee. O checkout do CI é raso e não tem esse objeto.
@@ -137,13 +149,13 @@ BASELINE_N9 = {
     'test_red_pr156_veto_names.py': '8afd23a10bc5a3600b57cbbc7e33923d1f0e0bc164b36eb540437e18cdc71fb0',
     'test_red_pr157_pearl.py': '3ebf8ef920f0a8288d92bf20983597c1f0ffa406bfe4ad9815dcbfddc5acfb4c',
     'test_reminiscence_bump_contract.py': '0219481263fb08ecfeac0a729bacf437aa3fa2c3064dc0011b519205f23f0ac4',
-    'test_router_budget_swarm_contract.py': '2831d054bb74554db1fabf28870becaf59935e677f07db2f6564d76c1d2f7824',
+    'test_router_budget_swarm_contract.py': '166fd23fc9d95b2b4974c9ff25f7d62af6c2df00eea86f08b4a6fbe4994ff863',
     'test_router_decision_cycle_bridge_contract.py': '3f0943afdc640b7d267f17b3aaa76d33ac4da0a5402721f6220277e72cc53533',
     'test_router_decision_cycle_bridge_red_contract.py': '29c798684be56339b3474662411685dbb1a54c3cc633ccdded6aadda73b2d290',
-    'test_router_episodic_memory_bridge_contract.py': '0017b79228ea3999f20669313e83651b9d94ecb8e4f61e43578edb5b28201805',
+    'test_router_episodic_memory_bridge_contract.py': '6404446c75fe0fb31537cd4203268b56717e83659846353f1d2e1c2307e7f79d',
     'test_router_episodic_memory_bridge_e1_e6_red_contract.py': '0a5324cb32e88199310f32c963803127fea9456b035308f08f98eaa133c968c1',
-    'test_router_fail_closed_contract.py': '9035b90cf3bd50a68eb029c17d5c517d703751b21a930bf715a1a53a3339062e',
-    'test_router_review_addendum_contract.py': 'a58a055290d515f4e208289e598e0354ed90668a4fba891887442c1b0f0c6b98',
+    'test_router_fail_closed_contract.py': '384127ffed2d6527e0d123a71760e0a92499397d53e6d64bb00f50734adbe40b',
+    'test_router_review_addendum_contract.py': '0fef73722637a6d3c559bf210c0bbf4862901b4a882941c26c8ac69d2bc97458',
     'test_scm_counterfactual_contract.py': '383978b45445145a00a33204ccdf05e86c956b09cad878b102e3695bee8fd099',
     'test_scm_counterfactual_review_contract.py': '878dd1a9252e6d9d77c6093f67bd95a35121000e9ec865c94ace2f80853ac0ee',
     'test_scm_counterfactual_second_review_contract.py': '636e1d6fed271bdae4f384c0278dbdec8a63b64137ae99ac184f3df11c205989',
@@ -469,7 +481,7 @@ class CatalogAndPins(unittest.TestCase):
             REPLACEMENT_SHA256_EXCEPT_KWARGS,
         )
 
-    def test_n2_only_the_two_authorized_n9_pins_change(self):
+    def test_n2_only_authorized_n9_pins_change(self):
         old_pins = BASELINE_N9
         new_pins = _pins((ROOT / "test_episodic_b2b_open_current_contract.py").read_text(encoding="utf-8"))
         self.assertEqual(set(old_pins), set(new_pins))

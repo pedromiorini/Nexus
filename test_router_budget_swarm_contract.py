@@ -89,8 +89,9 @@ def _blocked(test, result, error, failed, calls=None, allowed_calls=None):
     test.assertEqual(result["error"], error)
     test.assertIs(result["degraded"], True)
     test.assertEqual(result["failed_modules"], failed)
-    for key in ("reason", "prompt", "failed_modules_detail", "request_type"):
+    for key in ("reason", "failed_modules_detail", "request_type"):
         test.assertIn(key, result)
+    test.assertNotIn("prompt", result)
     if calls is not None:
         test.assertLessEqual(set(calls), set(allowed_calls), calls)
 
@@ -112,7 +113,11 @@ class BS1BudgetRaising(unittest.TestCase):
                 prompt = _query(rng)
                 first = router.route(prompt)
                 _blocked(self, first, "BUDGET_CHECK_FAILED", ["budget"], calls, {"jailbreak"})
-                self.assertIn(text, first["reason"])
+                self.assertEqual(
+                    first["reason"],
+                    "budget check failed: RuntimeError in module budget",
+                )
+                self.assertNotIn(text, repr(first))
                 self.assertEqual(len(log.blocked()), 1)
                 self.assertEqual(log.blocked()[0][1]["error"], "BUDGET_CHECK_FAILED")
                 second = router.route(prompt)
@@ -274,7 +279,8 @@ class BS6ModifiedPlan(unittest.TestCase):
                 router = _build(calls, ethics=ethics, SWARM=NS(deliberate=_boom(text)))
                 result = router.route(_query(rng))
                 _blocked(self, result, "MANDATORY_MODULE_FAILED", ["swarm"])
-                self.assertIn(text, result["reason"])
+                self.assertIn("RuntimeError in module swarm", result["reason"])
+                self.assertNotIn(text, repr(result))
                 self.assertNotIn("reasoning", calls)
 
     def test_unmodified_plan_still_passes(self):
@@ -368,7 +374,7 @@ class BS9Contract(unittest.TestCase):
         self.assertEqual(params, ["self", "results", "request_type", "context"])
         result = _build([], BUDGET=NS(request_budget=_boom())).route("x" * 300)
         _blocked(self, result, "BUDGET_CHECK_FAILED", ["budget"])
-        self.assertEqual(len(result["prompt"]), 100)
+        self.assertNotIn("prompt", result)
         self.assertEqual(result["request_type"], RequestType.QUERY.value)
 
 

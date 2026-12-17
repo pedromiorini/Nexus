@@ -134,13 +134,31 @@ class RT11BlockIsLoggedOnce(unittest.TestCase):
                 self.assertEqual(data["error"], code)
                 self.assertEqual(data["module"], name)
                 self.assertEqual(data["request_type"], result["request_type"])
-                self.assertEqual(data["prompt"], prompt[:100])
+                self.assertEqual(set(data), {"error", "module", "request_type"})
+                self.assertNotIn("prompt", result)
+                self.assertNotIn(prompt, repr(result))
 
-    def test_prompt_is_cut_at_100_chars(self):
+    def test_block_response_omits_prompt_and_preserves_operational_fields(self):
         log = _Recorder()
         prompt = "Tell me about " + "x" * 300
-        self._route(CAUSES[0][2], prompt, log)
-        self.assertEqual(log.blocked()[0][1]["prompt"], prompt[:100])
+        _, result = self._route(CAUSES[0][2], prompt, log)
+        self.assertEqual(log.blocked()[0][1], {
+            "error": "BUDGET_DENIED",
+            "module": "budget",
+            "request_type": result["request_type"],
+        })
+        self.assertEqual(result, {
+            "success": False,
+            "error": "BUDGET_DENIED",
+            "reason": "resource budget denied",
+            "degraded": True,
+            "failed_modules": ["budget"],
+            "failed_modules_detail": [
+                {"module": "budget", "error": "resource budget denied"}
+            ],
+            "request_type": "query",
+        })
+        self.assertNotIn(prompt, repr(result))
 
     def test_success_logs_no_router_blocked(self):
         for seed in SEEDS[:5]:
@@ -155,9 +173,13 @@ class RT11BlockIsLoggedOnce(unittest.TestCase):
             for log in (NS(log_event=_boom("log down")), None):
                 with self.subTest(cause=name, log=log is not None):
                     prompt = make_prompt(random.Random(SEEDS[0]))
-                    _, result = self._route(overrides, prompt, log)
+                    router, result = self._route(overrides, prompt, log)
                     self.assertIs(result["success"], False)
                     self.assertEqual(result["error"], code)
+                    self.assertNotIn("prompt", result)
+                    self.assertNotIn(prompt, repr(result))
+                    self.assertEqual(router.stats["blocked_requests"], 1)
+                    self.assertEqual(dict(router.stats["blocked_by_error"]), {code: 1})
 
     def test_blocked_think_logs_exactly_one(self):
         class Case(_BrainCase):
@@ -210,7 +232,7 @@ class RT12BlockedRequestsAreCounted(unittest.TestCase):
 
 
 class RT13FailureCauseIsReported(_BrainCase):
-    def test_optional_failure_carries_the_message(self):
+    def test_optional_failure_carries_safe_diagnostic_without_message(self):
         for k, seed in enumerate(SEEDS):
             rng = random.Random(seed)
             message = f"boom-{rng.randrange(10**9)}"
@@ -222,9 +244,13 @@ class RT13FailureCauseIsReported(_BrainCase):
                 self.assertEqual(result["failed_modules"], [module_type.value])
                 detail = result["failed_modules_detail"]
                 self.assertEqual([item["module"] for item in detail], [module_type.value])
-                self.assertIn(message, detail[0]["error"])
+                self.assertEqual(
+                    detail[0]["error"],
+                    f"RuntimeError in module {module_type.value}",
+                )
+                self.assertNotIn(message, repr(result))
 
-    def test_blocks_carry_the_cause(self):
+    def test_blocks_carry_safe_diagnostic_without_message(self):
         for seed in SEEDS[:5]:
             message = f"detector-{seed}"
             with self.subTest(seed=seed):
@@ -233,7 +259,11 @@ class RT13FailureCauseIsReported(_BrainCase):
                 self.assertEqual(result["failed_modules"], ["jailbreak"])
                 detail = result["failed_modules_detail"]
                 self.assertEqual([item["module"] for item in detail], ["jailbreak"])
-                self.assertIn(message, detail[0]["error"])
+                self.assertEqual(
+                    detail[0]["error"],
+                    "jailbreak check failed: RuntimeError in module jailbreak",
+                )
+                self.assertNotIn(message, repr(result))
         denied = _router([], BUDGET=NS(request_budget=lambda *a, **k: False)).route("Tell me about item 2")
         self.assertEqual(denied["failed_modules_detail"], [{"module": "budget", "error": "resource budget denied"}])
 
@@ -264,7 +294,11 @@ class RT13FailureCauseIsReported(_BrainCase):
         self.brain.router.modules[ModuleType.KNOWLEDGE_GRAPH] = NS(rag_query=_boom("kg offline"))
         result = self.think("Tell me about item 5")
         self.assertEqual([item["module"] for item in result["failed_modules_detail"]], ["kg"])
-        self.assertIn("kg offline", result["failed_modules_detail"][0]["error"])
+        self.assertEqual(
+            result["failed_modules_detail"][0]["error"],
+            "RuntimeError in module kg",
+        )
+        self.assertNotIn("kg offline", repr(result))
         self.brain.router.modules[ModuleType.BUDGET] = NS(request_budget=lambda *a, **k: False)
         blocked = self.think("Tell me about item 6")
         self.assertEqual(blocked["failed_modules_detail"][0]["module"], "budget")

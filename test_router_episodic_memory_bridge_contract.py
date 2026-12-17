@@ -432,7 +432,7 @@ class C7EpisodicFailureDegrades(unittest.TestCase):
         self.assertEqual(first["failed_modules"], ["episodic"])
         self.assertEqual(
             first["failed_modules_detail"],
-            [{"module": "episodic", "error": "query must be non-empty"}],
+            [{"module": "episodic", "error": "ValueError in module episodic"}],
         )
         self.assertIs(first["cached"], False)
         self.assertIs(second["cached"], False)
@@ -453,7 +453,7 @@ class C8JailbreakCutsTheSearch(unittest.TestCase):
 
 
 class C9InvalidInputPropagates(unittest.TestCase):
-    def test_non_strings_raise_at_the_prompt_slice(self):
+    def test_non_sliceable_values_keep_the_legacy_type_error(self):
         expectations = (
             (True, "bool"),
             (False, "bool"),
@@ -465,11 +465,11 @@ class C9InvalidInputPropagates(unittest.TestCase):
                 router, recorder = harness_h()
                 caught, frames = raised_frames(TypeError, lambda: router.route(prompt, {}))
                 self.assertIn(type_name, str(caught))
-                self.assertIn("not subscriptable", str(caught))
+                self.assertIn("object is not subscriptable", str(caught))
                 self.assertIn(
                     (
                         "constitutional_brain.py",
-                        source_line_for(brain.CentralRouter._route, "prompt[:50]"),
+                        source_line_for(brain.CentralRouter._route, "raise TypeError("),
                         "_route",
                     ),
                     frames,
@@ -579,7 +579,7 @@ class C10RealMemoryInTheMap(unittest.TestCase):
         self.assertIs(result["degraded"], True)
         self.assertEqual(
             result["failed_modules_detail"],
-            [{"module": "episodic", "error": "query must be non-empty"}],
+            [{"module": "episodic", "error": "ValueError in module episodic"}],
         )
         self.assertEqual(memory.get_statistics(), ZERO_EPISODIC)
 

@@ -235,7 +235,10 @@ class DeferredTaskSnapshotTests(unittest.TestCase):
         failures = []
         result = queue.consume(lambda task: (_ for _ in ()).throw(RuntimeError("bad")), on_failure=failures.append)
         self.assertEqual(result["retried"], 1)
-        self.assertEqual(failures[0].last_reason, "RuntimeError: bad")
+        self.assertEqual(
+            failures[0].last_reason,
+            "RuntimeError in deferred task processor",
+        )
 
     def test_consume_breaks_if_pop_returns_none(self):
         queue = DeferredTaskQueue()
