@@ -20,6 +20,7 @@ Ferramentas de auditoria e CI
 |---|---|---|---|
 | Roteamento | `core/constitutional_brain.py` | registra e direciona requisições | núcleo monolítico e dependente de componentes experimentais |
 | Roteamento de atenção | `core/attention_routing.py` (reexportado por `core.constitutional_brain`) | fila por prioridade/urgência, destinos por palavras-chave, cálculo do score e alocação igualmente dividida | heurísticas lexicais e score aritmético; `avg_routing_score` é uma média recursiva, não a média global dos scores; não mede atenção validada |
+| Introspecção | `core/introspection_engine.py` (reexportado por `core.constitutional_brain`) | tipos de estado, insight e trace; `RealIntrospectionEngine` registra estados/processos, heurísticas de padrões/vieses, recomendações e estatísticas; `CompleteNexusBrain` é o consumidor | regras determinísticas com janelas de até 10 estados/5 traces e limiares fixos; confiança é heurística, não medida cognitiva validada |
 | Budget cognitivo | `core/cognitive_budget.py` (reexportado pela fachada) | tipos de recurso, limites/uso em memória, sessão, consulta e incremento | `request_budget` consulta sem consumir; `consume` incrementa sem aplicar o limite; sem persistência |
 | Geração de perguntas | `core/question_generator.py` (reexportado pela fachada) | dataclass `Question` e geração por templates de perguntas iniciais e follow-up | escolha usa aleatoriedade pseudoaleatória; `previous_answer` não afeta o follow-up |
 | Processamento discursivo | `core/discourse_processor.py` (reexportado por `core.constitutional_brain`) | `DiscourseStructure` e relações entre segmentos | relações por marcadores lexicais e coerência por overlap de tokens; referência a RST não significa parser formal |
@@ -56,6 +57,8 @@ Ferramentas de auditoria e CI
 
 `AttentionRequest`, `AttentionRoute`, `AttentionAllocation` e `RealAttentionRoutingSystem` são definidos em `core.attention_routing` e reexportados como os mesmos objetos por `core.constitutional_brain`. `CompleteNexusBrain` permanece consumidor: quando habilitado, instancia o sistema com as referências existentes; quando desabilitado, mantém `attention_routing` como `None`. Reflection e novos pickles usam o módulo extraído; pickles antigos com caminho da fachada seguem carregáveis pelos reexports, conforme contrato. Import direto do módulo não carrega a fachada nem dependências opcionais; a importação legada da fachada mantém os efeitos de inicialização observados na base.
 
+`CognitiveState`, `IntrospectiveInsight`, `ProcessTrace` e `RealIntrospectionEngine` são definidos em `core.introspection_engine` e reexportados como os mesmos objetos por `core.constitutional_brain`. `CompleteNexusBrain` mantém o wiring habilitado/desabilitado e agrega `get_statistics()` somente quando o mecanismo está ativo. Reflection e novos pickles usam o módulo extraído; pickles antigos com caminho da fachada continuam carregáveis pelos reexports. O import direto não carrega a fachada, NumPy ou Vita; o contrato compara a estrutura AST com a base e fixa as heurísticas e os formatos observados.
+
 O inventário de dependências opcionais da auditoria procura marcadores no monólito e nos módulos extraídos descobertos; neste snapshot, lista `psutil` e `FAISS/SentenceTransformers`. Isso é evidência estática de fallback declarado, não confirmação de quais pacotes estão instalados no ambiente.
 
 ## Fronteiras de integração
@@ -69,4 +72,4 @@ O inventário de dependências opcionais da auditoria procura marcadores no mon�
 
 ## Risco estrutural principal
 
-Na auditoria local de 2026-12-17, `core/constitutional_brain.py` tem 18.848 linhas, 154 classes e 539 funções. A auditoria lista 38 módulos extraídos, com 12.083 linhas no total. Esses números descrevem a árvore local medida, não garantem modularidade nem comportamento. A modularização deve continuar incremental, orientada por contratos e precedida por evidência local.
+Na medição local deste candidato sobre a base `38fb4ed`, após a extração, `core/constitutional_brain.py` tem 18.530 linhas, 150 classes e 528 funções; a auditoria lista 39 módulos extraídos, com 12.422 linhas no total. São métricas estruturais da árvore local; não garantem modularidade nem comportamento. A modularização deve continuar incremental, orientada por contratos e precedida por evidência local.

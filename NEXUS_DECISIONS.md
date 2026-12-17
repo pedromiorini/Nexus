@@ -337,9 +337,10 @@
 - **Reversibilidade:** restaurar a definição na fachada preservando `core.cognitive_empathizer` como shim, para manter compatibilidade com novos pickles.
 
 
-## D-036 — Extração local do roteador de atenção com fachada compatível
+## D-036 — Extração do roteador de atenção com fachada compatível
 
-- **Status:** branch local `feat/real-attention-routing-extraction-20261217`, baseada exatamente em `origin/main`/HEAD `62c7815b6e6139077aeb62b01c578082dad61e2a`; sem stage, commit, push, PR, merge ou alteração em `main`.
+- **Status atual:** integrada à `main` pela squash merge da PR #275, registrada no commit `38fb4ed09ed0c2dc7d4b53f42c53d9d1e622fac4` (`Extract attention routing module (#275)`); `origin/main` foi confirmada nesse mesmo hash na continuação desta rodada.
+- **Histórico da execução local:** a extração foi preparada na branch `feat/real-attention-routing-extraction-20261217` sobre a base `62c7815b6e6139077aeb62b01c578082dad61e2a`; o estado pré-PR está descrito na rodada local de `CONTINUATION.md`.
 - **Decisão:** definir `AttentionRequest`, `AttentionRoute`, `AttentionAllocation` e `RealAttentionRoutingSystem` em `core/attention_routing.py`, reexportando os mesmos objetos pela fachada `core.constitutional_brain`. O wiring de `CompleteNexusBrain` foi preservado; a extração move o bloco sem alterar intencionalmente a lógica ou adicionar validação.
 - **Contexto:** a inspeção do checkout encontrou `CompleteNexusBrain` como consumidor da classe fora do bloco. O módulo extraído usa bibliotecas padrão e importa sem carregar a fachada, NumPy ou Vita; a fachada mantém o perfil de importação observado na base.
 - **Evidência:** os fingerprints AST das quatro classes coincidem com a base. `test_attention_routing_extraction_contract.py` passou 10/10; RED na base registrou 7 falhas estruturais, 1 erro por ausência do módulo e 2 caracterizações legadas aprovadas. A suíte completa local passou 2.032 testes, 9 skips e 5 expected failures; o grupo final de auditoria/estado passou 90/90. Ruff, compileall e `git diff --check` passaram. A auditoria repetida gerou bytes idênticos: SHA-256 de `AUDIT_REALITY_REPORT.md` `b77906bf0fba1f5e09cc29f40c65bfc0cd1086b5acde82c356712ad4453fe9d1` e de `audit_reality.json` `9af740ac4d0cf313ca16fbac198426d68f620c971f32ae03f1ee7e925f124714`.

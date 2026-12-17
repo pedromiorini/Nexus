@@ -7,6 +7,20 @@ tests: CURRENT_TESTS
 bandit_low: 139
 -->
 
+## Extração do mecanismo de introspecção — validação local 2026-12-17
+
+Base e `origin/main` `38fb4ed09ed0c2dc7d4b53f42c53d9d1e622fac4`, branch isolada `feat/real-introspection-extraction-20261217`. `CognitiveState`, `IntrospectiveInsight`, `ProcessTrace` e `RealIntrospectionEngine` foram movidos para `core/introspection_engine.py`; a fachada reexporta os mesmos objetos. Os fingerprints AST coincidem com a base. O módulo extraído usa somente biblioteca padrão e importa sem carregar a fachada, NumPy ou Vita. `CompleteNexusBrain` conserva os caminhos habilitado/desabilitado, referências injetadas e agregação condicional de estatísticas.
+
+Após corrigir duas expectativas defeituosas do contrato identificadas na primeira rodada, o RED final da base executou 17 testes: 10 caracterizações comportamentais passaram; houve 6 falhas e 1 erro estrutural pela ausência do novo módulo/reexports (`/tmp/nexus-introspection-red.log`). No candidato, `PYTHONPATH=. NEXUS_AUDIT_DB=/tmp/nexus-introspection-focused.sqlite3 LC_ALL=C PYTHONDONTWRITEBYTECODE=1 python -m unittest -v test_real_introspection_extraction_contract` passou 17/17. O contrato cobre campos/ordem, entradas sem coerção, fórmula e média recursiva, limiares e janelas, efeitos colaterais, formatos de insights/recomendações/estatísticas, identidade/reflection, import isolado, pickle protocol 4 legado e round-trip novo e wiring do consumidor.
+
+`PYTHONPATH=. NEXUS_AUDIT_DB=/tmp/nexus-introspection-full.sqlite3 LC_ALL=C PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -p 'test_*.py'` passou 2.049 testes em 182,681 s, com 9 skips e 5 expected failures, exit 0. `ruff check core/constitutional_brain.py core/introspection_engine.py test_real_introspection_extraction_contract.py` passou com Ruff 0.17.1. A revisão independente somente leitura não encontrou bloqueios.
+
+`python tools/reality_audit.py` executado duas vezes produziu `AUDIT_REALITY_REPORT.md` e `audit_reality.json` byte-idênticos. A medição registra núcleo com 18.530 linhas/150 classes/528 funções e 39 módulos extraídos/12.422 linhas. SHA-256: relatório `91e7bdf6189dc50fff885e7f0cdb7508098f3667437fa0ffbc9a9b3ec32223d8`; JSON `9418504da656fa8007fcf8423e0d34e48c278ba9b577f9cc6e5660867cc16590`.
+
+Limites: validação local em Python 3.12.3; sem CI hospedada, Python 3.11/3.13, Bandit, coverage, suíte integrada do demo ou mutation testing direcionado. O round-trip novo foi verificado no mesmo processo, não em subprocesso limpo; o teste de wiring verifica construção/referências/agregação, não uma chamada a `think()`. Evidência de software local, não de capacidade cognitiva geral. Sem stage, commit ou publicação.
+
+Após as atualizações documentais, o contrato de extração e os testes de reality audit, dependências extraídas, consistência, contadores, marcador, manifesto e drift passaram 107/107 em 10,257 s. Ruff 0.17.1 completo, compileall completo, guarda de pins (`OK: sem pins`) e `git diff --check` passaram.
+
 ## Extração de `RealAttentionRoutingSystem` — validação local 2026-12-17
 
 Base exata `62c7815b6e6139077aeb62b01c578082dad61e2a`, branch isolada `feat/real-attention-routing-extraction-20261217`. `AttentionRequest`, `AttentionRoute`, `AttentionAllocation` e `RealAttentionRoutingSystem` foram movidos para `core/attention_routing.py`; a fachada reexporta os mesmos objetos. Os fingerprints AST do bloco extraído coincidem com a base. `CompleteNexusBrain` e a lógica de produção não tiveram mudança intencional além do reexport; o contrato cobre o wiring habilitado/desabilitado.
