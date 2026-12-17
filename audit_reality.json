@@ -197,6 +197,12 @@
         "functions": 8
       },
       {
+        "path": "core/introspection_engine.py",
+        "lines": 339,
+        "classes": 4,
+        "functions": 11
+      },
+      {
         "path": "core/jailbreak_detector.py",
         "lines": 175,
         "classes": 3,
@@ -233,9 +239,9 @@
         "functions": 6
       }
     ],
-    "core_lines": 18848,
-    "classes": 154,
-    "functions": 539,
+    "core_lines": 18530,
+    "classes": 150,
+    "functions": 528,
     "pass_only_functions": [],
     "constant_return_functions": [
       {
@@ -266,7 +272,6 @@
       "RealExplainabilityEngine.get_statistics",
       "RealHardwareAwareSelfOptimization.get_statistics",
       "RealIntegrationOrchestrationEngine.get_statistics",
-      "RealIntrospectionEngine.get_statistics",
       "RealLanguageUnderstandingSystem.get_statistics",
       "RealLifelongLearningEngine.get_statistics",
       "RealMetaLearningStrategies.get_meta_learning_report",
