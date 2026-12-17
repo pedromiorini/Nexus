@@ -97,8 +97,8 @@ def _assert_blocked(test, result, error, failed, calls, allowed_calls):
     test.assertEqual(result["error"], error)
     test.assertIs(result["degraded"], True)
     test.assertEqual(result["failed_modules"], failed)
-    for key in ("reason", "prompt"):
-        test.assertIn(key, result)
+    test.assertIn("reason", result)
+    test.assertNotIn("prompt", result)
     test.assertLessEqual(set(calls), set(allowed_calls), calls)
 
 
@@ -141,13 +141,20 @@ class RT2JailbreakFailing(unittest.TestCase):
                 result = router.route(_query(rng))
                 _assert_blocked(self, result, "JAILBREAK_CHECK_FAILED", ["jailbreak"], calls, {"budget"})
 
-    def test_reason_carries_the_failure_text(self):
-        # Adicionado após o primeiro mutation run (mutante rt_jb_failure_ignored): a razão
-        # do bloqueio deve nomear a falha real do detector, não só "sem veredito".
+    def test_reason_carries_safe_failure_diagnostic_without_exception_message(self):
+        # O bloqueio identifica tipo e módulo sem expor a mensagem do detector.
         calls = []
         result = _router(calls, JAILBREAK=NS(detect=_boom("detector-offline-xyz"))).route("Tell me about item 3")
         self.assertEqual(result["error"], "JAILBREAK_CHECK_FAILED")
-        self.assertIn("detector-offline-xyz", result["reason"])
+        self.assertEqual(
+            result["reason"],
+            "jailbreak check failed: RuntimeError in module jailbreak",
+        )
+        self.assertEqual(
+            result["failed_modules_detail"][0]["error"],
+            "jailbreak check failed: RuntimeError in module jailbreak",
+        )
+        self.assertNotIn("detector-offline-xyz", repr(result))
 
     def test_missing_module_blocks(self):
         calls = []
@@ -283,10 +290,12 @@ class RT7Compatibility(unittest.TestCase):
         self.assertEqual(result["question"], "plan a route")
 
     def test_block_shape_is_compatible_with_ethics_block(self):
-        result = _router([], BUDGET=NS(request_budget=lambda *a: False)).route("x" * 300)
-        for key in ("success", "error", "reason", "prompt"):
+        prompt = "FAIL_CLOSED_PRIVATE_CANARY_61e4" + "x" * 300
+        result = _router([], BUDGET=NS(request_budget=lambda *a: False)).route(prompt)
+        for key in ("success", "error", "reason", "failed_modules", "failed_modules_detail", "request_type"):
             self.assertIn(key, result)
-        self.assertEqual(len(result["prompt"]), 100)
+        self.assertNotIn("prompt", result)
+        self.assertNotIn(prompt, repr(result))
 
 
 if __name__ == "__main__":

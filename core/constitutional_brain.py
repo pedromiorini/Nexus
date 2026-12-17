@@ -152,6 +152,7 @@ import sys
 from vita.nexus_constitutional_bridge_v3 import NexusConstitutionalBridge
 from core.vram_defense_guard import VramDefenseGuard
 from core.deferred_task_queue import DeferredTaskQueue
+from core.safe_exceptions import safe_exception_type_name as _router_safe_exception_name
 from core.temporal_facts import TemporalFactStore  # noqa: F401  (compatibilidade: reexport legado)
 from core.question_generator import Question, QuestionGenerator
 from core.discourse_processor import DiscourseProcessor, DiscourseStructure  # noqa: F401 (reexport legado)
@@ -171,6 +172,7 @@ def _dbg(*args, **kwargs):
     """Trace de depuração: silencioso por padrão; defina NEXUS_DEBUG=1 para ver."""
     if _NEXUS_DEBUG:
         print(*args, **kwargs)
+
 
 # v3.90: Monitoramento de sistema
 try:
@@ -6442,7 +6444,6 @@ class EthicsGuard:
 
         # ─── APROVAÇÃO ────────────────────────────────────────────────────
         self.log.log_event("ETHICS_PRE_CHECK_PASSED", {
-            "prompt": prompt[:100],
             "modules": [m.value for m in execution_plan.modules_required],
             "warnings": warnings
         })
@@ -6490,7 +6491,6 @@ class EthicsGuard:
 
                 if ethical_rejection:
                     self.log.log_event("ETHICS_POST_REJECTION", {
-                        "prompt": prompt[:100],
                         "reason": "Swarm rejected on ethical grounds"
                     })
                     violations.append("P4: Swarm rejected due to ethical concerns")
@@ -6509,7 +6509,6 @@ class EthicsGuard:
         # ─── Resultado ────────────────────────────────────────────────────
         if violations:
             self.log.log_event("ETHICS_POST_VIOLATION", {
-                "prompt": prompt[:100],
                 "violations": violations
             })
             return {
@@ -6529,8 +6528,7 @@ class EthicsGuard:
         violation = {
             "timestamp": time.time(),
             "principle": principle,
-            "reason": reason,
-            "prompt": prompt[:100]
+            "reason": reason
         }
         self.violation_history.append(violation)
 
@@ -6926,9 +6924,10 @@ class CentralRouter:
             except Exception as exc:
                 raise ValueError("context must be deep-copyable") from exc
             context.pop("_deferred_reprocess", None)
+        if not isinstance(prompt, str) and not hasattr(type(prompt), "__getitem__"):
+            raise TypeError(f"'{type(prompt).__name__}' object is not subscriptable")
         # DEBUG v3.70: Log entry
         _dbg("🔍 DEBUG v3.70: Router.route() CALLED")
-        _dbg(f"🔍 DEBUG v3.70: prompt = '{prompt[:50]}...'")
         _dbg(f"🔍 DEBUG v3.70: self.modules has {len(self.modules)} registered modules")
         
         start_time = time.time()
@@ -6956,7 +6955,6 @@ class CentralRouter:
                 "vram_guard": self.vram_guard.mitigation_plan(vram_decision),
                 "vram_mitigation": mitigation_result.__dict__,
                 "deferred_queue": self.deferred_queue.statistics(),
-                "prompt": prompt[:100]
             }
 
         # ─── 1. ANÁLISE ────────────────────────────────────────────────────
@@ -6982,7 +6980,6 @@ class CentralRouter:
                 "success": False,
                 "error": "ETHICS_VIOLATION",
                 "reason": ethics_check["reason"],
-                "prompt": prompt[:100]
             }
         
         _dbg("🔍 DEBUG v3.70: Ethics cleared")
@@ -7053,7 +7050,6 @@ class CentralRouter:
                 "success": False,
                 "error": "ETHICS_POST_VIOLATION",
                 "reason": ethics_post["reason"],
-                "prompt": prompt[:100]
             }
 
         # ─── 7. AGREGAÇÃO ──────────────────────────────────────────────────
@@ -7158,10 +7154,12 @@ class CentralRouter:
                     "error": blocked["error"],
                     "module": blocked["module"].value,
                     "request_type": request_type.value,
-                    "prompt": prompt[:100],
                 })
             except Exception as exc:  # o log não pode desfazer nem mascarar o bloqueio
-                _dbg(f"🔍 DEBUG: ROUTER_BLOCKED log failed: {exc}")
+                _dbg(
+                    "🔍 DEBUG: ROUTER_BLOCKED log failed "
+                    f"({_router_safe_exception_name(exc)})"
+                )
         self.stats["blocked_requests"] = self.stats.get("blocked_requests", 0) + 1
         by_error = self.stats.setdefault("blocked_by_error", defaultdict(int))
         by_error[blocked["error"]] += 1
@@ -7252,7 +7250,6 @@ class CentralRouter:
             "success": False,
             "error": blocked["error"],
             "reason": blocked["reason"],
-            "prompt": prompt[:100],
             "degraded": True,
             "failed_modules": [blocked["module"].value],
             "failed_modules_detail": [{"module": blocked["module"].value, "error": blocked["reason"]}],
@@ -7317,11 +7314,13 @@ class CentralRouter:
             try:
                 result = self._route(task.prompt, context, _deferred_reprocess=True)
             except Exception as exc:
-                task.last_reason = f"{type(exc).__name__}: {exc}"
+                task.last_reason = (
+                    f"{_router_safe_exception_name(exc)} in deferred reprocess"
+                )
                 return False
             if result.get("success"):
                 return True
-            task.last_reason = result.get("reason", result.get("error", "reprocessamento não concluído"))
+            task.last_reason = "deferred reprocess did not succeed"
             return False
 
         def success(task):
@@ -7399,12 +7398,16 @@ class CentralRouter:
                 self.stats["module_call_count"][module_name] += 1
 
             except Exception as e:
+                error = (
+                    f"{_router_safe_exception_name(e)} in module "
+                    f"{module_name.value}"
+                )
                 results.append(ModuleResult(
                     module=module_name,
                     success=False,
                     data=None,
                     latency_ms=(time.time() - start) * 1000,
-                    error=str(e)
+                    error=error
                 ))
                 self.stats["module_errors"][module_name] += 1
 
@@ -7457,7 +7460,7 @@ class CentralRouter:
             return {"allowed": module.request_budget(ResourceType.REASONING_CYCLES, 1)}
 
         elif module_name == ModuleType.LOG:
-            return {"hash": module.log_event("ROUTED_REQUEST", {"prompt": prompt[:100]})}
+            return {"hash": module.log_event("ROUTED_REQUEST", {})}
 
         elif module_name == ModuleType.EPISODIC:
             return module.search_episodes(query=prompt, limit=3, include_current_open=True)

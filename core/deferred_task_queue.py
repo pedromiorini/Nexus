@@ -11,6 +11,8 @@ from time import time
 from typing import Any, Dict, List, Optional
 import uuid
 
+from core.safe_exceptions import safe_exception_type_name
+
 
 @dataclass(order=True)
 class DeferredTask:
@@ -138,8 +140,9 @@ class DeferredTaskQueue:
                 # Não inclui a mensagem, que pode conter conteúdo sensível da tarefa.
                 callback_errors.append({
                     "callback": name,
-                    "task_id": task.task_id,
-                    "exception": type(exc).__name__,
+                    # IDs de snapshots são arbitrários; string vazia os redige.
+                    "task_id": "",
+                    "exception": safe_exception_type_name(exc),
                 })
 
         for _ in range(initial_depth):
@@ -151,7 +154,9 @@ class DeferredTaskQueue:
                 ok = bool(processor(task))
             except Exception as exc:
                 ok = False
-                task.last_reason = f"{type(exc).__name__}: {exc}"
+                task.last_reason = (
+                    f"{safe_exception_type_name(exc)} in deferred task processor"
+                )
 
             if ok:
                 if self.complete(task.task_id):

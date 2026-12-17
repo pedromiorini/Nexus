@@ -132,7 +132,7 @@ class E4NoEpisodesWhenTheSearchDoesNotSucceed(unittest.TestCase):
         self.assertEqual(first["failed_modules"], ["episodic"])
         self.assertEqual(
             first["failed_modules_detail"],
-            [{"module": "episodic", "error": "query must be non-empty"}],
+            [{"module": "episodic", "error": "ValueError in module episodic"}],
         )
         self.assertIs(first["cached"], False)
         self.assertIs(second["cached"], False)
