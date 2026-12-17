@@ -19,6 +19,7 @@ Ferramentas de auditoria e CI
 | Área | Local | Responsabilidade observada | Limite |
 |---|---|---|---|
 | Roteamento | `core/constitutional_brain.py` | registra e direciona requisições | núcleo monolítico e dependente de componentes experimentais |
+| Roteamento de atenção | `core/attention_routing.py` (reexportado por `core.constitutional_brain`) | fila por prioridade/urgência, destinos por palavras-chave, cálculo do score e alocação igualmente dividida | heurísticas lexicais e score aritmético; `avg_routing_score` é uma média recursiva, não a média global dos scores; não mede atenção validada |
 | Budget cognitivo | `core/cognitive_budget.py` (reexportado pela fachada) | tipos de recurso, limites/uso em memória, sessão, consulta e incremento | `request_budget` consulta sem consumir; `consume` incrementa sem aplicar o limite; sem persistência |
 | Geração de perguntas | `core/question_generator.py` (reexportado pela fachada) | dataclass `Question` e geração por templates de perguntas iniciais e follow-up | escolha usa aleatoriedade pseudoaleatória; `previous_answer` não afeta o follow-up |
 | Processamento discursivo | `core/discourse_processor.py` (reexportado por `core.constitutional_brain`) | `DiscourseStructure` e relações entre segmentos | relações por marcadores lexicais e coerência por overlap de tokens; referência a RST não significa parser formal |
@@ -53,6 +54,8 @@ Ferramentas de auditoria e CI
 
 `CognitiveEmpathizer` é definido em `core.cognitive_empathizer` e reexportado como o mesmo objeto por `core.constitutional_brain`. O módulo importa sem carregar a fachada; reflexão e novos pickles usam o caminho extraído, enquanto pickles antigos com o caminho da fachada continuam carregáveis. `RealEmpathySystem` permanece no monólito e continua instanciando o reexport; o contrato cobre identidade, comportamento e ambos os caminhos de pickle.
 
+`AttentionRequest`, `AttentionRoute`, `AttentionAllocation` e `RealAttentionRoutingSystem` são definidos em `core.attention_routing` e reexportados como os mesmos objetos por `core.constitutional_brain`. `CompleteNexusBrain` permanece consumidor: quando habilitado, instancia o sistema com as referências existentes; quando desabilitado, mantém `attention_routing` como `None`. Reflection e novos pickles usam o módulo extraído; pickles antigos com caminho da fachada seguem carregáveis pelos reexports, conforme contrato. Import direto do módulo não carrega a fachada nem dependências opcionais; a importação legada da fachada mantém os efeitos de inicialização observados na base.
+
 O inventário de dependências opcionais da auditoria procura marcadores no monólito e nos módulos extraídos descobertos; neste snapshot, lista `psutil` e `FAISS/SentenceTransformers`. Isso é evidência estática de fallback declarado, não confirmação de quais pacotes estão instalados no ambiente.
 
 ## Fronteiras de integração
@@ -66,4 +69,4 @@ O inventário de dependências opcionais da auditoria procura marcadores no mon�
 
 ## Risco estrutural principal
 
-Na auditoria local desta rodada, `core/constitutional_brain.py` tem 19.176 linhas, 159 classes e 552 funções. A auditoria lista 36 módulos extraídos, com 11.731 linhas no total; `core/emotion_system.py` está incluído (600 linhas, 7 classes e 16 funções). Esses números descrevem a árvore local medida, não garantem modularidade nem comportamento. A modularização deve continuar incremental, orientada por contratos e precedida por evidência local.
+Na auditoria local de 2026-12-17, `core/constitutional_brain.py` tem 18.848 linhas, 154 classes e 539 funções. A auditoria lista 38 módulos extraídos, com 12.083 linhas no total. Esses números descrevem a árvore local medida, não garantem modularidade nem comportamento. A modularização deve continuar incremental, orientada por contratos e precedida por evidência local.
