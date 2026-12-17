@@ -7,6 +7,10 @@ tests: CURRENT_TESTS
 bandit_low: 139
 -->
 
+## Fronteira de `rag_query` observada em 2026-12-17
+
+`RealKnowledgeGraph.rag_query` exige `top_k` int não negativo e rejeita bool antes de contar a consulta ou consultar a memória. `top_k=0` devolve entidades vazias e ainda chama `retrieve`. Não há teto para positivos altos. `query` que não é `str` não entra nessa guarda. A fachada `core.constitutional_brain.RealKnowledgeGraph` é o mesmo objeto. Detalhe e comandos: a rodada de 2026-12-17 em `CONTINUATION.md`.
+
 ## Fonte de verdade
 
 Para o estado atual, usar esta ordem:

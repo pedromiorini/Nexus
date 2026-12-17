@@ -7,6 +7,10 @@ tests: CURRENT_TESTS
 bandit_low: 139
 -->
 
+## Fronteira de `top_k` em `rag_query` — 2026-12-17
+
+Base `62c7815b6e6139077aeb62b01c578082dad61e2a`, branch `cursor/rag-query-topk-b0f6`. `RealKnowledgeGraph.rag_query` passa a recusar `top_k` bool, `None`, float, NaN, ±infinito, `str`, `bytes`, recipientes, `Decimal`, `Fraction`, `np.int64`, `np.int32`, `np.float64`, `np.float32` e `np.True_`/`np.False_` com `TypeError` `"top_k must be an integer"`, e int negativo (inclusive subclasse) com `ValueError` `"top_k must be non-negative"`, antes de incrementar `total_queries` e antes de `memory.retrieve`. `0`, int positivo, subclasse de `int` não negativa e o default `5` preservam a fatia ordenada por confiança e a chamada `retrieve(limit=top_k)`. Na base, o contrato `test_knowledge_graph_rag_topk_contract.py` teve 7 testes e 34 falhas (saída 1); depois da guarda, 7/7 (saída 0). O módulo permaneceu com 506 linhas. Isto é evidência de regressão da fronteira de `top_k`, não de recuperação correta nem de capacidade do grafo. `query` não-`str` continua sem essa guarda.
+
 ## Extração de CognitiveEmpathizer — validação local 2026-12-16
 
 Base `7a0f9200fcd2676f1914db14fc13c6bd1bef29c9`, commit local `e77dc8e623335d4a9f7d83bb1e22811afe278f31`, branch `work/continuation-after-271-20261216`. O primeiro commit inclui o claim ativo da §9C. `CognitiveEmpathizer` vive em `core/cognitive_empathizer.py`, com marcador de descoberta `# NEXUS_EXTRACTED_CORE_MODULE`; `core.constitutional_brain` reexporta o mesmo objeto. O módulo importa sem a fachada, os novos pickles usam o módulo extraído e o fixture protocol 4 com o caminho legado continua carregável. `RealEmpathySystem` e as demais classes do monólito permanecem inalterados.
