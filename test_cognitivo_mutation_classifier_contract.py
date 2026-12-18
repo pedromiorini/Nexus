@@ -39,6 +39,8 @@ PINNED_N9 = {
         "856106ddfd54430fc4d71ab05c9e6b6e0abfc58c6102c6d66e7bc7a073bd50c5",
     "test_ci_gate_shard_contract.py":
         "9ffa6a6cddebc57a55da41cdb8fb6bcd27b434f103baddbf9c8bf62955b1a2e1",
+    "test_agent_registry_contract.py":
+        "8de446f2221522b164c77e68c1364852d3d1f74847270a93b5b985ffd3c50544",
     "test_deferred_task_snapshot.py":
         "4da64c559161ba682822f23d48a93f63757032f9d5184a48a039705ca4e2c43f",
     "test_router_budget_swarm_contract.py":

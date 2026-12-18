@@ -20,6 +20,11 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = Path("docs/agentes/schema/registro_agentes.schema.json")
+RFC3339_DATE_TIME = re.compile(
+    r"[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt]"
+    r"(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]"
+    r"(?:\.[0-9]+)?(?:[Zz]|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])"
+)
 
 
 def _load(path: Path) -> dict:
@@ -144,8 +149,18 @@ def overlaps(a: str, b: str) -> bool:
 
 
 def _parse_time(value: object) -> datetime:
-    when = value if isinstance(value, datetime) else datetime.fromisoformat(str(value))
-    return when if when.tzinfo else when.replace(tzinfo=timezone.utc)
+    if not isinstance(value, str) or not RFC3339_DATE_TIME.fullmatch(value):
+        raise ValueError("timestamp deve ser texto RFC 3339 com fuso explícito")
+    try:
+        normalized = value[:10] + "T" + value[11:]
+        if normalized.endswith(("Z", "z")):
+            normalized = normalized[:-1] + "+00:00"
+        when = datetime.fromisoformat(normalized)
+    except ValueError as exc:
+        raise ValueError("timestamp deve ser texto RFC 3339 válido com fuso explícito") from exc
+    if when.tzinfo is None or when.utcoffset() is None:
+        raise ValueError("timestamp deve conter fuso explícito")
+    return when
 
 
 def validate(root: Path, registro: Path, claims_path: Path, now: datetime,
@@ -214,7 +229,12 @@ def validate(root: Path, registro: Path, claims_path: Path, now: datetime,
             continue
         if cl["agente"] not in ids:
             errors.append(f"{label}: agente não declarado no registro")
-        if _parse_time(cl["expira_em"]) <= now:
+        try:
+            expires_at = _parse_time(cl["expira_em"])
+        except ValueError:
+            errors.append(f"{label}: expira_em deve ser texto date-time RFC 3339 válido com fuso explícito")
+            continue
+        if expires_at <= now:
             (warnings if expired_as_warning else errors).append(f"{label}: claim expirado em {cl['expira_em']}")
             continue
         active.append((label, cl))
