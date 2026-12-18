@@ -3,7 +3,9 @@ import json
 import shutil
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import date, datetime, timezone
+from io import StringIO
 from pathlib import Path
 
 import yaml
@@ -41,10 +43,10 @@ class AgentRegistryContract(unittest.TestCase):
     def _claim(agent, files, expires="2026-10-22T00:00:00+00:00"):
         return {"agente": agent, "tarefa": "t", "arquivos": files, "expira_em": expires}
 
-    def _run(self, expired_as_warning=False):
+    def _run(self, expired_as_warning=False, now=NOW):
         (self.tmp / REG).write_text(yaml.safe_dump(self.reg), encoding="utf-8")
         (self.tmp / CLA).write_text(yaml.safe_dump(self.claims), encoding="utf-8")
-        return validate(self.tmp, REG, CLA, NOW, expired_as_warning)
+        return validate(self.tmp, REG, CLA, now, expired_as_warning)
 
     def test_valid_registry_passes(self):
         self.assertEqual(self._run(), ([], []))
@@ -102,6 +104,8 @@ class AgentRegistryContract(unittest.TestCase):
         self.assertIn("last_seen", agent["required"])
         self.assertEqual(agent["properties"]["last_seen"]["type"], "string")
         self.assertEqual(agent["properties"]["last_seen"]["format"], "date")
+        claim = schema["$defs"]["claim"]
+        self.assertEqual(claim["properties"]["expira_em"], {"type": "string", "format": "date-time"})
 
     def test_repository_axis_identity_and_legacy_control(self):
         agents = yaml.safe_load((ROOT / REG).read_text(encoding="utf-8"))["agentes"]
@@ -145,6 +149,88 @@ class AgentRegistryContract(unittest.TestCase):
         self.claims["claims"].append(self._claim("b", ["core/x.py"], "2026-10-01T00:00:00+00:00"))
         errors, _ = self._run(expired_as_warning=True)
         self.assertEqual(errors, [])
+
+    def test_claim_expiration_requires_rfc3339_text_with_explicit_timezone(self):
+        invalid = (
+            "2026-10-22",
+            "2026-10-22T00:00:00",
+            "2026-10-22 00:00:00+00:00",
+            "20261022T00:00:00+00:00",
+            "2026-10-22T00:00:00+0000",
+            "2026-10-22T00:00:00+24:00",
+            "2026-02-30T00:00:00Z",
+            True,
+            False,
+            [],
+            {},
+            1,
+            None,
+            date(2026, 10, 22),
+            datetime(2026, 10, 22),
+            datetime(2026, 10, 22, tzinfo=timezone.utc),
+        )
+        for value in invalid:
+            with self.subTest(value=value):
+                self.claims["claims"][0]["expira_em"] = value
+                try:
+                    errors, warnings = self._run()
+                except Exception as exc:
+                    self.fail(f"validate lançou {type(exc).__name__} para expira_em={value!r}: {exc}")
+                self.assertTrue(any("expira_em" in error for error in errors), errors)
+                self.assertEqual(warnings, [])
+
+    def test_valid_aware_claim_expirations_keep_offset_and_z_semantics(self):
+        for value in (
+            "2026-10-22T00:00:00+00:00",
+            "2026-10-22T00:00:00Z",
+            "2026-10-22t00:00:00z",
+            "2026-10-22T03:00:00+03:00",
+            "2026-10-22T00:00:00.123456-04:00",
+        ):
+            with self.subTest(value=value):
+                self.claims["claims"][0]["expira_em"] = value
+                self.assertEqual(self._run(), ([], []))
+
+    def test_aware_claim_expiration_is_compared_by_instant(self):
+        cases = (
+            ("2026-10-21T16:00:00+01:00", True),
+            ("2026-10-21T17:00:00+01:00", False),
+        )
+        for value, expired in cases:
+            with self.subTest(value=value):
+                self.claims["claims"][0]["expira_em"] = value
+                errors, _ = self._run()
+                self.assertEqual(any("expirado" in error for error in errors), expired, errors)
+
+    def test_submicrosecond_claim_expirations_keep_exact_ordering(self):
+        cases = (
+            ("2026-10-21T15:00:00.0000001Z", NOW, False),
+            ("2026-10-21T15:00:00.00000010Z", NOW, False),
+            ("2026-10-21T17:00:00.0000001+02:00", NOW, False),
+            ("2026-10-21T15:00:00.0000009Z", NOW.replace(microsecond=1), True),
+            ("2026-10-21T15:00:00.0000010Z", NOW.replace(microsecond=1), True),
+            ("2026-10-21T15:00:00.0000011Z", NOW.replace(microsecond=1), False),
+        )
+        for value, now, expired in cases:
+            with self.subTest(value=value, now=now):
+                self.claims["claims"][0]["expira_em"] = value
+                errors, _ = self._run(now=now)
+                self.assertEqual(any("expirado" in error for error in errors), expired, errors)
+
+    def test_invalid_claim_expiration_is_reported_by_cli(self):
+        self.claims["claims"][0]["expira_em"] = "2026-10-22T00:00:00"
+        (self.tmp / REG).write_text(yaml.safe_dump(self.reg), encoding="utf-8")
+        (self.tmp / CLA).write_text(yaml.safe_dump(self.claims), encoding="utf-8")
+        stderr = StringIO()
+        stdout = StringIO()
+        with redirect_stderr(stderr), redirect_stdout(stdout):
+            rc = main([
+                "--root", str(self.tmp), "--registro", str(REG), "--claims", str(CLA),
+                "--agora", NOW.isoformat(),
+            ])
+        self.assertEqual(rc, 1)
+        self.assertIn("ERRO: claim[0] a: expira_em", stderr.getvalue())
+        self.assertIn("registro de agentes: FALHOU", stdout.getvalue())
 
     def test_claim_by_undeclared_agent_fails(self):
         self.claims["claims"][0]["agente"] = "fantasma"

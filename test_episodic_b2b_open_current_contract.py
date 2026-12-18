@@ -17,7 +17,7 @@ EXISTING_TEST_SHA256 = {
     "test_action_effects_contract.py": "ec91baf5e3e8b87101e03ec3b3e652142990118622f1301bd66a019f10e25369",
     "test_agent_instruction_versions_contract.py": "10807649e48bb1e065d7e646855c658b36492b13bd728deba9f3206da62e2c4f",
     "test_agent_pr79_composition_contract.py": "a846c141e4ec7ade11d1eabe954f3605cdbd9405eb70cb06a9cf19a34ed56f8d",
-    "test_agent_registry_contract.py": "8de446f2221522b164c77e68c1364852d3d1f74847270a93b5b985ffd3c50544",
+    "test_agent_registry_contract.py": "6ad1b0e5b7f8912915b1eef7f77f3160076358a962a676866619d17a3c8d21cf",
     "test_agent_replay_contract.py": "9915064907c845052e8d71a2af9c0aa0359d8c4927fa8e30b04fc0f78beb499e",
     "test_analogical_reasoning_contract.py": "507eb52c41ac8b8be5896521819bd60730c9ce6ca81ee270008a739ca52b9cee",
     "test_artefatos_drift_contract.py": "29c7a7a3f2fe2befdb9060658b87763a96e17f0003a50c46b07f7aad4e7ed90d",
