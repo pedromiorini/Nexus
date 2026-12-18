@@ -43,10 +43,10 @@ class AgentRegistryContract(unittest.TestCase):
     def _claim(agent, files, expires="2026-10-22T00:00:00+00:00"):
         return {"agente": agent, "tarefa": "t", "arquivos": files, "expira_em": expires}
 
-    def _run(self, expired_as_warning=False):
+    def _run(self, expired_as_warning=False, now=NOW):
         (self.tmp / REG).write_text(yaml.safe_dump(self.reg), encoding="utf-8")
         (self.tmp / CLA).write_text(yaml.safe_dump(self.claims), encoding="utf-8")
-        return validate(self.tmp, REG, CLA, NOW, expired_as_warning)
+        return validate(self.tmp, REG, CLA, now, expired_as_warning)
 
     def test_valid_registry_passes(self):
         self.assertEqual(self._run(), ([], []))
@@ -200,6 +200,21 @@ class AgentRegistryContract(unittest.TestCase):
             with self.subTest(value=value):
                 self.claims["claims"][0]["expira_em"] = value
                 errors, _ = self._run()
+                self.assertEqual(any("expirado" in error for error in errors), expired, errors)
+
+    def test_submicrosecond_claim_expirations_keep_exact_ordering(self):
+        cases = (
+            ("2026-10-21T15:00:00.0000001Z", NOW, False),
+            ("2026-10-21T15:00:00.00000010Z", NOW, False),
+            ("2026-10-21T17:00:00.0000001+02:00", NOW, False),
+            ("2026-10-21T15:00:00.0000009Z", NOW.replace(microsecond=1), True),
+            ("2026-10-21T15:00:00.0000010Z", NOW.replace(microsecond=1), True),
+            ("2026-10-21T15:00:00.0000011Z", NOW.replace(microsecond=1), False),
+        )
+        for value, now, expired in cases:
+            with self.subTest(value=value, now=now):
+                self.claims["claims"][0]["expira_em"] = value
+                errors, _ = self._run(now=now)
                 self.assertEqual(any("expirado" in error for error in errors), expired, errors)
 
     def test_invalid_claim_expiration_is_reported_by_cli(self):
