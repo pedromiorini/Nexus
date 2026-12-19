@@ -21,7 +21,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent
-GOLDEN_SHA256 = "64488affedd89003faa5bc18de333bff4c52cb1e126a379e6f376b00cdd2c509"
+GOLDEN_SHA256 = "3b92cab983fd63f1ac8c802d947f476c2bcc5f3f6c1faf692edf2efd0facff31"
 NAMES = (
     "CounterfactualScenario",
     "CausalIntervention",
@@ -131,6 +131,20 @@ class CounterfactualExtractionContractTests(unittest.TestCase):
         eng = _module().RealCounterfactualReasoningEngine()
         self.assertEqual(eng._calculate_outcome_difference("", ""), 0.0)
         self.assertEqual(eng._parse_what_if_question("no marker here"), ("unknown_situation", "no marker here"))
+
+    def test_statistics_count_only_unblocked_generated_scenarios(self):
+        with patch("builtins.print"):
+            eng = _module().RealCounterfactualReasoningEngine()
+            blocked = eng.generate_counterfactual_scenario("system vulnerable", "SHUTDOWN_SERVICE")
+            self.assertIs(blocked.blocked, True)
+            self.assertEqual(eng.scenarios, [])
+            self.assertEqual(eng.get_statistics()["total_scenarios_generated"], 0)
+
+            generated = eng.generate_counterfactual_scenario("system vulnerable", "APPLY_PATCH")
+
+        self.assertIs(generated.blocked, False)
+        self.assertEqual(eng.scenarios, [generated])
+        self.assertEqual(eng.get_statistics()["total_scenarios_generated"], 1)
 
 
 if __name__ == "__main__":

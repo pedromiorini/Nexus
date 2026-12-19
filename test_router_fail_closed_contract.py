@@ -48,6 +48,40 @@ def _log(calls):
     return log_event
 
 
+def _budget_capabilities(module):
+    """Adaptar dublês legados a uma capability opaca de uso único para o router."""
+    reserve = getattr(module, "reserve_budget", None)
+    if not callable(reserve):
+        return module
+    if callable(getattr(module, "reserve_budget_with_token", None)) and callable(
+        getattr(module, "consume_reservation", None)
+    ):
+        return module
+    reservations = {}
+    adapted = NS(**vars(module))
+
+    def reserve_with_token(resource_type, amount):
+        reserve_fn = getattr(adapted, "reserve_budget", None)
+        if not callable(reserve_fn):
+            raise AttributeError("legacy budget reservation unavailable")
+        verdict = reserve_fn(resource_type, amount)
+        if verdict is False:
+            return False
+        if verdict is not True:
+            raise TypeError("legacy budget reservation must return bool")
+        token = object()
+        reservations[token] = (resource_type, amount)
+        return token
+
+    def consume_reservation(token, resource_type, amount):
+        return reservations.pop(token, None) == (resource_type, amount)
+
+    adapted.reserve_budget = reserve
+    adapted.reserve_budget_with_token = reserve_with_token
+    adapted.consume_reservation = consume_reservation
+    return adapted
+
+
 def _modules(calls):
     def rec(name, value):
         def fn(*args, **kwargs):
@@ -57,7 +91,7 @@ def _modules(calls):
 
     return {
         ModuleType.JAILBREAK: NS(detect=rec("jailbreak", NS(detected=False))),
-        ModuleType.BUDGET: NS(request_budget=rec("budget", True)),
+        ModuleType.BUDGET: _budget_capabilities(NS(reserve_budget=rec("budget", True))),
         ModuleType.LOG: NS(log_event=_log(calls)),
         ModuleType.MEMORY: NS(retrieve=rec("memory", [])),
         ModuleType.KNOWLEDGE_GRAPH: NS(rag_query=rec("kg", {"graph_entities": [], "confidence": 0.0})),
@@ -79,6 +113,8 @@ def _router(calls, **overrides):
             modules.pop(module, None)
         else:
             modules[module] = value
+    if ModuleType.BUDGET in modules:
+        modules[ModuleType.BUDGET] = _budget_capabilities(modules[ModuleType.BUDGET])
     router = CentralRouter(modules, _Ethics())
     router.vram_guard = _Guard()
     return router
@@ -174,7 +210,7 @@ class RT3Budget(unittest.TestCase):
         for seed in SEEDS:
             with self.subTest(seed=seed):
                 calls = []
-                router = _router(calls, BUDGET=NS(request_budget=lambda *a: False))
+                router = _router(calls, BUDGET=NS(reserve_budget=lambda *a: False))
                 result = router.route(_query(random.Random(seed)))
                 _assert_blocked(self, result, "BUDGET_DENIED", ["budget"], calls, {"jailbreak"})
 
@@ -183,9 +219,18 @@ class RT3Budget(unittest.TestCase):
         for seed in SEEDS:
             with self.subTest(seed=seed):
                 calls = []
-                router = _router(calls, BUDGET=NS(request_budget=_boom()))
+                router = _router(calls, BUDGET=NS(reserve_budget=_boom()))
                 result = router.route(_query(random.Random(seed)))
                 _assert_blocked(self, result, "BUDGET_CHECK_FAILED", ["budget"], calls, {"jailbreak"})
+
+    def test_query_only_budget_is_not_used_as_a_reservation(self):
+        query_calls = []
+        router = _router(
+            [], BUDGET=NS(request_budget=lambda *a: query_calls.append(a) or True)
+        )
+        result = router.route("Tell me about item 14")
+        _assert_blocked(self, result, "BUDGET_CHECK_FAILED", ["budget"], [], set())
+        self.assertEqual(query_calls, [])
 
 
 class RT4MandatorySwarm(unittest.TestCase):
@@ -291,7 +336,7 @@ class RT7Compatibility(unittest.TestCase):
 
     def test_block_shape_is_compatible_with_ethics_block(self):
         prompt = "FAIL_CLOSED_PRIVATE_CANARY_61e4" + "x" * 300
-        result = _router([], BUDGET=NS(request_budget=lambda *a: False)).route(prompt)
+        result = _router([], BUDGET=NS(reserve_budget=lambda *a: False)).route(prompt)
         for key in ("success", "error", "reason", "failed_modules", "failed_modules_detail", "request_type"):
             self.assertIn(key, result)
         self.assertNotIn("prompt", result)

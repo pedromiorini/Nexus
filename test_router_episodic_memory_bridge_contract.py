@@ -14,6 +14,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from tools.agente.validar_registro import validate
+from test_router_fail_closed_contract import _budget_capabilities
 
 import core.cognitivo as cognitivo_pkg
 import core.cognitivo.episodic_memory as episodic_module
@@ -172,7 +173,7 @@ def harness_modules(recorder, jailbreak_detected=False):
     detected = SimpleNamespace(detected=jailbreak_detected)
     return {
         ModuleType.JAILBREAK: SimpleNamespace(detect=_record("jailbreak", detected)),
-        ModuleType.BUDGET: SimpleNamespace(request_budget=_record("budget", True)),
+        ModuleType.BUDGET: _budget_capabilities(SimpleNamespace(reserve_budget=_record("budget", True))),
         ModuleType.LOG: SimpleNamespace(log_event=_record("log", "hash")),
         ModuleType.MEMORY: SimpleNamespace(retrieve=_record("memory", [])),
         ModuleType.KNOWLEDGE_GRAPH: SimpleNamespace(
@@ -300,7 +301,7 @@ class C2BrainConstruction(unittest.TestCase):
 
 
 class C3EmptyModulesDoNotSearch(unittest.TestCase):
-    def test_ping_and_recall_fail_at_jailbreak_before_any_episodic_call(self):
+    def test_missing_budget_fails_before_any_episodic_call(self):
         router = empty_router()
         self.assertEqual(router.vram_guard.evaluate().action, "observe")
         calls = []
@@ -324,8 +325,8 @@ class C3EmptyModulesDoNotSearch(unittest.TestCase):
                     result = router.route(prompt, {})
                 self.assertIsInstance(result, dict)
                 self.assertIs(result["success"], False)
-                self.assertEqual(result["error"], "JAILBREAK_CHECK_FAILED")
-                self.assertEqual(result["failed_modules"], ["jailbreak"])
+                self.assertEqual(result["error"], "BUDGET_CHECK_FAILED")
+                self.assertEqual(result["failed_modules"], ["budget"])
                 self.assertNotEqual(result["error"], "VRAM_PRESSURE")
         self.assertEqual(calls, [])
 
@@ -381,7 +382,7 @@ class C5RecallCallAndPublicResult(unittest.TestCase):
         self.assertEqual(first["answer"], "No answer generated")
         self.assertEqual(
             first["modules_executed"],
-            ["jailbreak", "budget", "memory", "episodic", "log"],
+            ["budget", "jailbreak", "memory", "episodic", "log"],
         )
         self.assertNotIn("episodic", first)
         self.assertNotIn("episode_id", first)
@@ -476,24 +477,20 @@ class C9InvalidInputPropagates(unittest.TestCase):
                 )
                 self.assertEqual(recorder.calls, [])
 
-    def test_bytes_and_list_raise_inside_the_ethics_check(self):
-        cases = (
-            (b"remember", TypeError, "a bytes-like object is required, not 'str'"),
-            (["remember the last time"], AttributeError, "'list' object has no attribute 'lower'"),
-        )
-        for prompt, exc_type, message in cases:
+    def test_bytes_and_list_are_rejected_as_non_string(self):
+        for prompt in (b"remember", ["remember the last time"]):
             with self.subTest(prompt=prompt):
                 router, recorder = harness_h()
-                caught, frames = raised_frames(exc_type, lambda: router.route(prompt, {}))
-                self.assertEqual(str(caught), message)
+                caught, frames = raised_frames(TypeError, lambda: router.route(prompt, {}))
+                self.assertEqual(str(caught), "router text must be a string")
                 self.assertIn(
                     (
                         "constitutional_brain.py",
                         source_line_for(
-                            brain.EthicsGuard.pre_execution_check,
-                            "if any(kw in prompt.lower() for kw in expansion_keywords):",
+                            brain._normalize_router_text,
+                            'raise TypeError("router text must be a string")',
                         ),
-                        "pre_execution_check",
+                        "_normalize_router_text",
                     ),
                     frames,
                 )
@@ -663,7 +660,7 @@ class C12ThinkWithRouter(unittest.TestCase):
 
     def test_denied_budget_returns_before_any_episodic_call(self):
         created, calls = self._wrapped()
-        created.budget.request_budget = lambda *args, **kwargs: False
+        created.budget.reserve_budget_with_token = lambda *args, **kwargs: False
         with silence():
             result = created.think("ping", use_router=True)
         self.assertEqual(result["error"], "BUDGET_EXCEEDED")
@@ -687,7 +684,7 @@ class C12ThinkWithRouter(unittest.TestCase):
         def boom(*args, **kwargs):
             raise RuntimeError("probe-boom")
 
-        created.router.route = boom
+        created.router._route_with_reserved_budget = boom
         with silence():
             result = created.think("ping", use_router=True)
         self.assertEqual(result["error"], "EXCEPTION_DURING_THINK")

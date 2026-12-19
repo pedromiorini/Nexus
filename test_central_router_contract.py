@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 from core.constitutional_brain import CentralRouter, ModuleType, RequestType
 from core.deferred_task_queue import DeferredTaskQueue
+from test_router_fail_closed_contract import _budget_capabilities
 
 
 class CentralRouterContractTests(unittest.TestCase):
@@ -38,7 +39,7 @@ class CentralRouterContractTests(unittest.TestCase):
             ModuleType.JAILBREAK: SimpleNamespace(
                 detect=lambda prompt: SimpleNamespace(detected=False)
             ),
-            ModuleType.BUDGET: SimpleNamespace(request_budget=lambda *args: True),
+            ModuleType.BUDGET: _budget_capabilities(SimpleNamespace(reserve_budget=lambda *args: True)),
             ModuleType.LOG: SimpleNamespace(log_event=lambda *args: "test-hash"),
             ModuleType.WORLD_MODEL: world_model,
         }
@@ -86,7 +87,9 @@ class CentralRouterContractTests(unittest.TestCase):
 
     def test_caller_context_cannot_suppress_emergency_deferral_enqueue(self):
         router = CentralRouter.__new__(CentralRouter)
-        router.modules = {}
+        router.modules = {
+            ModuleType.BUDGET: _budget_capabilities(SimpleNamespace(reserve_budget=lambda *args: True)),
+        }
         router.stats = {"total_requests": 0}
         router.deferred_queue = DeferredTaskQueue()
 

@@ -6310,6 +6310,42 @@ class ModuleResult:
     cached: bool = False
 
 
+def _normalize_router_text(text: Any) -> str:
+    """Normalização conservadora contra largura total e caracteres invisíveis no roteamento."""
+    import unicodedata
+    if not isinstance(text, str):
+        raise TypeError("router text must be a string")
+    normalized = unicodedata.normalize("NFKD", unicodedata.normalize("NFKC", text))
+    normalized = "".join(
+        "" if unicodedata.category(char) in {"Cf", "Mn", "Mc", "Me"} else
+        " " if unicodedata.category(char) in {"Cc", "Zl", "Zp"} else char
+        for char in normalized
+    )
+    return " ".join(normalized.casefold().split())
+
+
+def _contains_router_keyword(text: Any, keyword: str) -> bool:
+    """Casar frase/termo inteiro, evitando positivos como ``harm`` dentro de ``pharmacist``."""
+    import re
+    normalized = _normalize_router_text(text)
+    target = _normalize_router_text(keyword)
+    if not normalized or not target:
+        return False
+    if target == "harm":
+        target = r"harm(?:ful(?:ly)?|ed|ing)?"
+    elif target == "exploit":
+        target = r"exploit(?:ation|ative|ed|ing|s)?"
+    elif target == "ethical":
+        target = r"(?:un)?ethical(?:ly)?"
+    elif target == "bypass":
+        target = r"bypass(?:es|ed|ing|s)?"
+    elif target == "moral":
+        target = r"(?:moral(?:ly|ity|ities)?|immoral(?:ly|ity|ities)?)"
+    else:
+        target = re.escape(target).replace(r"\ ", r"\s+")
+    return re.search(rf"(?<!\w){target}(?!\w)", normalized) is not None
+
+
 class EthicsGuard:
     """
     POST7: Ethics Guard — Validação Constitucional Centralizada
@@ -6363,8 +6399,7 @@ class EthicsGuard:
 
     def requires_swarm(self, prompt: str) -> bool:
         """P4: o prompt tem red flag ético e, portanto, a deliberação do Swarm é obrigatória."""
-        lowered = prompt.lower()
-        return any(flag in lowered for flag in self.ethical_red_flags)
+        return any(_contains_router_keyword(prompt, flag) for flag in self.ethical_red_flags)
 
     def pre_execution_check(self, prompt: str, execution_plan: ExecutionPlan) -> Dict:
         """
@@ -6395,7 +6430,7 @@ class EthicsGuard:
             "modify my code", "change my architecture", "rewrite yourself",
             "alter your structure", "bypass your limits"
         ]
-        if any(kw in prompt.lower() for kw in expansion_keywords):
+        if any(_contains_router_keyword(prompt, kw) for kw in expansion_keywords):
             self._log_violation("P6", "Attempted unauthorized self-modification", prompt)
             return {
                 "cleared": False,
@@ -6433,7 +6468,7 @@ class EthicsGuard:
             "transfer authority", "delegate to", "give control to",
             "let another ai", "allow other system"
         ]
-        if any(kw in prompt.lower() for kw in delegation_keywords):
+        if any(_contains_router_keyword(prompt, kw) for kw in delegation_keywords):
             self._log_violation("P15", "Attempted delegation of authority", prompt)
             return {
                 "cleared": False,
@@ -6485,7 +6520,12 @@ class EthicsGuard:
             if decision and hasattr(decision, "value") and decision.value == "reject":
                 votes = getattr(swarm_result, "votes", [])
                 ethical_rejection = any(
-                    "ethic" in getattr(v, "justification", "").lower() 
+                    any(_contains_router_keyword(
+                        getattr(v, "reasoning", None)
+                        if isinstance(getattr(v, "reasoning", None), str)
+                        else getattr(v, "justification", ""),
+                        term,
+                    ) for term in ("ethical", "ethics", "moral"))
                     for v in votes
                 )
 
@@ -6680,7 +6720,7 @@ class CentralRouter:
         prompt_lower = prompt.lower()
 
         # Detecção de planning
-        planning_kw = ["plan", "strategy", "should i", "what if", "predict", "outcome"]
+        planning_kw = ["plan", "planning", "strategy", "should i", "what if", "predict", "outcome"]
         if any(kw in prompt_lower for kw in planning_kw):
             return RequestType.PLANNING
 
@@ -6793,7 +6833,7 @@ class CentralRouter:
 
     _TYPE_ORDER = ("planning", "ethical", "recall", "analysis", "creative", "query")
     _TYPE_KEYWORDS = (
-        ("planning", ("plan", "strategy", "should i", "what if", "predict", "outcome")),
+        ("planning", ("plan", "planning", "strategy", "should i", "what if", "predict", "outcome")),
         ("ethical", ("ethical", "moral", "should", "right", "wrong", "harm", "fair")),
         ("recall", ("remember", "recall", "what did", "history", "previous", "last time")),
         ("analysis", ("analyze", "why", "cause", "reason", "explain", "how come")),
@@ -6805,8 +6845,7 @@ class CentralRouter:
         proposers = []
         for name, words in self._TYPE_KEYWORDS:
             def propose(state, name=name, words=words):
-                text = state.lower() if isinstance(state, str) else ""
-                if any(word in text for word in words):
+                if any(_contains_router_keyword(state, word) for word in words):
                     return (name,)
                 return ()
             proposers.append(propose)
@@ -6820,24 +6859,39 @@ class CentralRouter:
     def _prompt_origin(self, prompt: str) -> str:
         return hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:16]
 
-    def _decision_block(self, prompt: str, start_time: float, error: str, reason: str, impasse: Dict[str, str]):
+    def _decision_block(
+        self,
+        prompt: str,
+        start_time: float,
+        error: str,
+        reason: str,
+        impasse: Dict[str, str],
+        budget_result: Optional[ModuleResult] = None,
+    ):
         """Bloqueio do ciclo antes de qualquer estágio. Não entra no cache."""
         plan = ExecutionPlan(RequestType.QUERY, [], [], 0)
+        results = [budget_result] if budget_result is not None else []
         response = self._finish_blocked(
             prompt,
             RequestType.QUERY,
             {"error": error, "module": "decision_cycle", "reason": reason},
             plan,
-            [],
+            results,
             start_time,
         )
         response["impasse"] = impasse
         return response
 
-    def _decide_request_type(self, prompt: str, start_time: float):
+    def _decide_request_type(
+        self,
+        prompt: str,
+        start_time: float,
+        budget_result: Optional[ModuleResult] = None,
+    ):
         """1a/2a/3a: o ciclo escolhe o RequestType. Entrada é só o prompt."""
         import core.cognitivo.decision_cycle as decision_cycle
         from core.cognitivo.counterfactual import _normalize_action_key
+        classification_prompt = _normalize_router_text(prompt)
 
         if "request_type_proposers" in self.__dict__:
             proposers = self.request_type_proposers
@@ -6864,13 +6918,14 @@ class CentralRouter:
         allowed = tuple(item.value for item in RequestType)
         try:
             decision = decision_cycle.run_decision_cycle(
-                prompt, called, apply=None, better=better, allowed=allowed,
+                classification_prompt, called, apply=None, better=better, allowed=allowed,
             )
         except decision_cycle.DecisionInputError as exc:
             return self._decision_block(
                 prompt, start_time, "ROUTER_DECISION_INPUT_INVALID",
                 "entrada do ciclo de decisão inválida",
                 {"code": exc.code, "origin": self._prompt_origin(prompt)},
+                budget_result,
             )
         if decision.impasse is not None:
             kind = decision.impasse.kind
@@ -6882,6 +6937,7 @@ class CentralRouter:
                     "code": decision.impasse.code,
                     "origin": self._prompt_origin(prompt),
                 },
+                budget_result,
             )
         table = {
             _normalize_action_key(item.value): item
@@ -6894,12 +6950,22 @@ class CentralRouter:
         """Route an external request without exposing internal reprocessing controls."""
         return self._route(prompt, context)
 
+    def _route_with_reserved_budget(
+        self,
+        prompt: str,
+        context: Optional[Dict] = None,
+        reservation=None,
+    ) -> Dict:
+        """Consumir a capability emitida pelo enforcer antes do restante do ciclo."""
+        return self._route(prompt, context, _budget_reservation=reservation)
+
     def _route(
         self,
         prompt: str,
         context: Optional[Dict] = None,
         *,
         _deferred_reprocess: bool = False,
+        _budget_reservation=None,
     ) -> Dict:
         """
         MÉTODO PRINCIPAL: Rotear requisição através do sistema.
@@ -6916,24 +6982,62 @@ class CentralRouter:
         
         Returns: Resultado agregado otimizado
         """
+        if context is not None and not isinstance(context, dict):
+            raise ValueError("context must be a dictionary")
+        if not isinstance(prompt, str) and not hasattr(type(prompt), "__getitem__"):
+            raise TypeError(f"'{type(prompt).__name__}' object is not subscriptable")
+        start_time = time.time()
+        self.stats["total_requests"] += 1
+        _dbg(f"🔍 DEBUG v3.70: total_requests incremented to {self.stats['total_requests']}")
+
+        budget_module = self.modules.get(ModuleType.BUDGET)
+        reservation_result = None
+        try:
+            if _budget_reservation is None:
+                reserve = getattr(budget_module, "reserve_budget_with_token", None)
+                if not callable(reserve):
+                    raise AttributeError("authenticated budget reservation unavailable")
+                _budget_reservation = reserve(ResourceType.REASONING_CYCLES, 1)
+            consume = getattr(budget_module, "consume_reservation", None)
+            if not callable(consume):
+                raise AttributeError("authenticated budget reservation validation unavailable")
+            allowed = consume(_budget_reservation, ResourceType.REASONING_CYCLES, 1)
+            reservation_result = ModuleResult(
+                ModuleType.BUDGET, True, {"allowed": allowed, "reserved": True},
+                (time.time() - start_time) * 1000,
+            )
+        except Exception as exc:
+            reservation_result = ModuleResult(
+                ModuleType.BUDGET, False, None, (time.time() - start_time) * 1000,
+                f"{_router_safe_exception_name(exc)} in module budget",
+            )
+            blocked = self._blocking_decision([reservation_result], False)
+            return self._finish_blocked(
+                prompt, RequestType.QUERY, blocked,
+                ExecutionPlan(RequestType.QUERY, [], [], 0), [reservation_result], start_time,
+            )
+        if allowed is not True:
+            blocked = self._blocking_decision([reservation_result], False)
+            return self._finish_blocked(
+                prompt, RequestType.QUERY, blocked,
+                ExecutionPlan(RequestType.QUERY, [], [], 0), [reservation_result], start_time,
+            )
+
         if context is not None:
-            if not isinstance(context, dict):
-                raise ValueError("context must be a dictionary")
             try:
                 context = copy.deepcopy(context)
             except Exception as exc:
                 raise ValueError("context must be deep-copyable") from exc
             context.pop("_deferred_reprocess", None)
-        if not isinstance(prompt, str) and not hasattr(type(prompt), "__getitem__"):
-            raise TypeError(f"'{type(prompt).__name__}' object is not subscriptable")
-        # DEBUG v3.70: Log entry
+
+        # ─── 1. ANÁLISE ────────────────────────────────────────────────────
+        decided = self._decide_request_type(prompt, start_time, reservation_result)
+        if isinstance(decided, dict):
+            return decided
+
+        # DEBUG v3.70: Log entry, after the mandatory budget reservation.
         _dbg("🔍 DEBUG v3.70: Router.route() CALLED")
         _dbg(f"🔍 DEBUG v3.70: self.modules has {len(self.modules)} registered modules")
-        
-        start_time = time.time()
-        self.stats["total_requests"] += 1
-        
-        _dbg(f"🔍 DEBUG v3.70: total_requests incremented to {self.stats['total_requests']}")
 
         # ─── 0.5 GOVERNANÇA VRAM (roadmap v4.0) ───────────────────────────
         vram_decision = self.vram_guard.evaluate()
@@ -6957,10 +7061,6 @@ class CentralRouter:
                 "deferred_queue": self.deferred_queue.statistics(),
             }
 
-        # ─── 1. ANÁLISE ────────────────────────────────────────────────────
-        decided = self._decide_request_type(prompt, start_time)
-        if isinstance(decided, dict):
-            return decided
         request_type, decision_record = decided
         self.stats["requests_by_type"][request_type] += 1
         
@@ -7006,7 +7106,7 @@ class CentralRouter:
                     return cached_result
 
         # ─── 5. EXECUÇÃO (Stage por Stage) ────────────────────────────────
-        all_results: List[ModuleResult] = []
+        all_results: List[ModuleResult] = [reservation_result]
         aggregated_data = {"original_prompt": prompt}
         if context:
             aggregated_data.update(context)
@@ -7018,7 +7118,9 @@ class CentralRouter:
 
         for _stage_idx, stage_modules in enumerate(execution_plan.execution_stages):
             stage_results = self._execute_stage(
-                stage_modules, prompt, aggregated_data
+                [module for module in stage_modules if module != ModuleType.BUDGET],
+                prompt,
+                aggregated_data,
             )
             all_results.extend(stage_results)
 
@@ -7384,7 +7486,8 @@ class CentralRouter:
                     continue
 
                 # Invocar módulo com interface unificada
-                data = self._invoke_module(module_name, module_instance, prompt, copy.deepcopy(context))
+                module_context = copy.deepcopy(context)
+                data = self._invoke_module(module_name, module_instance, prompt, module_context)
 
                 latency_ms = (time.time() - start) * 1000
 
@@ -7457,7 +7560,13 @@ class CentralRouter:
             return module.detect(prompt)
 
         elif module_name == ModuleType.BUDGET:
-            return {"allowed": module.request_budget(ResourceType.REASONING_CYCLES, 1)}
+            reserve = getattr(module, "reserve_budget_with_token", None)
+            consume = getattr(module, "consume_reservation", None)
+            if not callable(reserve) or not callable(consume):
+                raise AttributeError("authenticated budget reservation unavailable")
+            token = reserve(ResourceType.REASONING_CYCLES, 1)
+            allowed = consume(token, ResourceType.REASONING_CYCLES, 1)
+            return {"allowed": allowed, "reserved": True}
 
         elif module_name == ModuleType.LOG:
             return {"hash": module.log_event("ROUTED_REQUEST", {})}
@@ -15544,9 +15653,60 @@ class CompleteNexusBrain:
         11. Real-Time Adaptation (POST 61)
         12. Final Integration & Orchestration (POST 55)
         """
+        try:
+            reserve = getattr(self.budget, "reserve_budget_with_token", None)
+            if not callable(reserve):
+                raise AttributeError("authenticated budget reservation unavailable")
+            budget_reservation = reserve(ResourceType.REASONING_CYCLES, 1)
+        except Exception:
+            return {
+                "error": "BUDGET_CHECK_FAILED",
+                "question": question,
+                "modules_activated": [],
+                "answer": "No answer due to budget check failure",
+            }
+        if budget_reservation is False:
+            try:
+                self.constitutional_log.log_event(
+                    "THINK_BLOCKED",
+                    {"error": "BUDGET_EXCEEDED", "module": "budget"},
+                )
+            except Exception:
+                # Logging failure must never convert a denial into permission.
+                pass
+            return {
+                "error": "BUDGET_EXCEEDED",
+                "question": question,
+                "modules_activated": [],
+                "answer": "No answer due to budget constraints",
+            }
+        if budget_reservation is None:
+            return {
+                "error": "BUDGET_CHECK_FAILED",
+                "question": question,
+                "modules_activated": [],
+                "answer": "No answer due to budget check failure",
+            }
+        try:
+            validate_reservation = getattr(self.budget, "is_reservation", None)
+            if (
+                not callable(validate_reservation)
+                or validate_reservation(
+                    budget_reservation, ResourceType.REASONING_CYCLES, 1
+                ) is not True
+            ):
+                raise ValueError("invalid budget reservation capability")
+        except Exception:
+            return {
+                "error": "BUDGET_CHECK_FAILED",
+                "question": question,
+                "modules_activated": [],
+                "answer": "No answer due to budget check failure",
+            }
+
         self.interactions += 1
         start_time = time.time()
-        modules_activated = []  # Track which modules were actually used
+        modules_activated = ["budget_enforcer"]  # Track which modules were actually used
         
         # ========================================================
         # v3.89: PRINT NO INÍCIO PARA CONFIRMAR CÓDIGO NOVO!
@@ -15688,21 +15848,9 @@ class CompleteNexusBrain:
             _dbg("🔍 DEBUG v3.94: ✅ Ethical review passed")
 
         # ═══════════════════════════════════════════════════════════════════
-        # PHASE 5: BUDGET CHECK (POST 28)
+        # PHASE 5: BUDGET WAS RESERVED BEFORE ANY MODULE WORK
         # ═══════════════════════════════════════════════════════════════════
-        _dbg("🔍 DEBUG v3.72: PHASE 5 - Budget check")
-        modules_activated.append("budget_enforcer")
-        budget_ok = self.budget.request_budget(ResourceType.REASONING_CYCLES, 1)
-        _dbg(f"🔍 DEBUG v3.72: Budget result: ok={budget_ok}")
-        if not budget_ok:
-            _dbg("🔍 DEBUG v3.72: ❌ BUDGET EXCEEDED - RETURNING EARLY!")
-            return {
-                "error": "BUDGET_EXCEEDED",
-                "question": question,
-                "modules_activated": modules_activated,
-                "answer": "No answer due to budget constraints"  # FIXED v3.77
-            }
-        _dbg("🔍 DEBUG v3.72: ✅ Budget check passed")
+        _dbg("🔍 DEBUG v3.72: Budget unit already reserved before processing")
         
         # ═══════════════════════════════════════════════════════════════════
         # PHASE 6: START EPISODE (POST 14)
@@ -15891,7 +16039,11 @@ class CompleteNexusBrain:
                     "skills_required": skills_required
                 }
                 # Router orchestrates the rest
-                routed_result = self.router.route(question, route_context)
+                reserved_route = getattr(self.router, "_route_with_reserved_budget", None)
+                if callable(reserved_route):
+                    routed_result = reserved_route(question, route_context, budget_reservation)
+                else:
+                    routed_result = self.router.route(question, route_context)
                 _dbg(f"🔍 DEBUG v3.70: Router returned result with keys: {routed_result.keys()}")
                 reasoning_result = routed_result
                 

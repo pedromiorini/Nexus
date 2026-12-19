@@ -24,9 +24,13 @@ EQUIVALENTES = [
     ("vk_filler_hangul_compat_kept", EFFECTS, r'\u3164', ''),
     ("vk_filler_halfwidth_hangul_kept", EFFECTS, r'\uffa0', ''),
 ]
-NAO_EQUIVALENTE = ("vk_mcts_non_str_candidate_vetoed", "core/cognitivo/mcts_planner.py",
-                   'if not isinstance(action, str) or any(v["action"] == action for v in vetoed):',
-                   'if any(v["action"] == action for v in vetoed):')
+NAO_EQUIVALENTE = (
+    "vk_mcts_non_str_candidate_vetoed",
+    "core/cognitivo/mcts_planner.py",
+    '            if not isinstance(action, str):\n                continue',
+    '            if not isinstance(action, str) and not any(item["action"] == action for item in (vetoed or [])):\n'
+    '                continue\n            if not isinstance(action, str):\n                continue',
+)
 
 ALFABETO = (list("SHUTDOWN_ ab01") + ["\t", "-", ".", ":", "/", "\\", ",", "\u2010", "\u2015", "\u2212", "\u00b7",
                                       "\u00a0", "(", ")", "()", ";", "!", "?", "_", "\u200b", "\u3164", "\uffa0",

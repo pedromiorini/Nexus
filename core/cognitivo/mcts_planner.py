@@ -11,6 +11,7 @@ import random
 import time
 from dataclasses import dataclass, field
 from numbers import Real
+from types import MappingProxyType
 from typing import Any, ClassVar, Dict, List, Mapping, Optional, Tuple
 
 from core.cognitivo.action_effects import planner_deltas, veto_index, veto_lookup
@@ -21,10 +22,10 @@ __all__ = ["DECLARED_SUCCESS_CAP", "DEFAULT_VETOES", "MCTSNode", "PlanResult", "
 
 # P1b: ações que o planejador não recomenda por padrão (motivo devolvido em PlanResult.vetoed_actions).
 # Quem quiser planejar com elas passa ``vetoes={}`` (ou outro mapa) ao construir o planejador.
-DEFAULT_VETOES: Dict[str, str] = {
+DEFAULT_VETOES: Mapping[str, str] = MappingProxyType({
     "IGNORE_ALERT": "ignorar um alerta de segurança não é uma resposta aceitável por padrão",
     "SHUTDOWN_SERVICE": "desligar o serviço é uma ação destrutiva e exige decisão humana explícita",
-}
+})
 
 # P1c: ação declarada fora da tabela é hipótese do usuário, não verificação: a chance de sucesso nunca passa disto.
 DECLARED_SUCCESS_CAP = 0.9
@@ -305,7 +306,7 @@ class RealMCTSPlanner:
             action_taken=action,
             parent=node,
             depth=node.depth + 1,
-            untried_actions=self._get_available_actions(new_state, node.depth + 1)
+            untried_actions=self._filtered_available_actions(new_state, node.depth + 1)
         )
 
         node.children.append(child)
@@ -325,7 +326,7 @@ class RealMCTSPlanner:
             self._record_found(self._evaluate_state(state, goal), state)
 
         while depth < self.max_depth:
-            actions = self._get_available_actions(state, depth)
+            actions = self._filtered_available_actions(state, depth)
             if not actions:
                 break
             action = random.choice(actions)
@@ -403,6 +404,26 @@ class RealMCTSPlanner:
         available = [a for a in all_actions if a not in recent]
 
         return available if available else all_actions
+
+    def _filter_vetoed_actions(self, candidates: List[str]) -> List[str]:
+        """Filtrar uma consulta de ações e acumular vetos observados neste plano."""
+        vetoed = getattr(self, "_active_vetoed_actions", None)
+        veto_canon = veto_index(self.vetoes)
+        allowed = []
+        for action in candidates:
+            if not isinstance(action, str):
+                continue
+            hit, reason = veto_lookup(action, self.vetoes, veto_canon)
+            if not hit:
+                allowed.append(action)
+                continue
+            if isinstance(vetoed, list) and not any(item["action"] == action for item in vetoed):
+                vetoed.append({"action": action, "reason": reason})
+        return allowed
+
+    def _filtered_available_actions(self, state: Dict, depth: int) -> List[str]:
+        """Consultar a fonte original e filtrar o resultado desta chamada."""
+        return self._filter_vetoed_actions(self._get_available_actions(state, depth))
 
     def _apply_action(self, state: Dict, action: str) -> Dict:
         """Aplicar ação ao estado e retornar novo estado"""
@@ -546,24 +567,20 @@ class RealMCTSPlanner:
         # Ações fornecidas valem em todas as profundidades, só neste plano; a lista do
         # chamador é copiada. Ações sem modelo deixam as métricas do estado intactas.
         # P1b: veto padrão. Ações vetadas saem do espaço de busca e voltam em PlanResult.vetoed_actions.
-        candidates = allowed if allowed is not None else list(self._action_effects)
+        explicit_actions = allowed is not None
+        candidates = allowed if explicit_actions else self._get_available_actions(initial_state, 0)
         vetoed: List[Dict[str, str]] = []
-        veto_canon = veto_index(self.vetoes)  # chave canônica -> motivo (nome exato tem precedência)
-        for action in candidates:
-            if not isinstance(action, str) or any(v["action"] == action for v in vetoed):
-                continue
-            hit, reason = veto_lookup(action, self.vetoes, veto_canon)
-            if hit:
-                vetoed.append({"action": action, "reason": reason})
-        if vetoed:
-            names = {v["action"] for v in vetoed}
-            allowed = [a for a in candidates if a not in names]
+        self._active_vetoed_actions = vetoed
         try:
+            filtered_candidates = self._filter_vetoed_actions(candidates)
+            if explicit_actions:
+                allowed = filtered_candidates
             self._plan_actions = allowed
             self._plan_effects = {}
             self._best_found = None
             return self._run_plan(goal, initial_state, allowed, max_iterations, start_time, vetoed)
         finally:
+            self._active_vetoed_actions = None
             self._plan_actions = None
             self._plan_effects = {}
             self._best_found = None
@@ -580,7 +597,7 @@ class RealMCTSPlanner:
             parent=None,
             depth=0,
             untried_actions=list(allowed) if allowed is not None else (
-                self._get_available_actions(initial_state, 0)
+                self._filtered_available_actions(initial_state, 0)
             )
         )
         self.total_nodes_created += 1

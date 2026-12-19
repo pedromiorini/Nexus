@@ -42,6 +42,9 @@ _GUARD = '"""Buscar episódios"""\n        if isinstance(limit, bool) or not isi
 
 CAUSAL = "core/cognitivo/causal_world_model.py"
 BRAIN = "core/constitutional_brain.py"
+BUDGET_ENFORCER = "core/cognitive_budget.py"
+AUDIT_FINDING_TESTS = ("test_audit_finding_regressions_contract.py",)
+MCTS_DYNAMIC_TESTS = ("test_mcts_available_actions_veto_regression_contract.py",)
 RT_TESTS = ("test_router_fail_closed_contract.py", "test_central_router_contract.py")
 BS_TESTS = ("test_router_budget_swarm_contract.py", "test_router_fail_closed_contract.py", "test_router_review_addendum_contract.py", "test_central_router_contract.py")
 RV_TESTS = ("test_router_review_addendum_contract.py", "test_router_fail_closed_contract.py", "test_central_router_contract.py")
@@ -70,7 +73,10 @@ DC_TESTS = ("test_decision_cycle_contract.py", "test_decision_cycle_review_contr
 VK_TESTS = ("test_red_pr156_veto_names.py", "test_veto_key_precedence_contract.py",
             "test_scm_counterfactual_second_review_contract.py", "test_decision_cycle_review_contract.py")
 VK2_TESTS = VK_TESTS + ("test_red_pr157_pearl.py",)
-VK_MCTS_NON_STR_TESTS = VK2_TESTS + ("test_mcts_non_str_veto_candidate_contract.py",)
+VK_MCTS_NON_STR_TESTS = VK2_TESTS + (
+    "test_mcts_non_str_veto_candidate_contract.py",
+    "test_mcts_available_actions_veto_regression_contract.py",
+)
 CAUSAL_TESTS = ("test_causal_world_model_extraction_contract.py",)
 
 MCTS_QUALITY = ("test_mcts_planner_quality_contract.py",)
@@ -434,7 +440,10 @@ MUTATIONS = [
     Mutation("sr_claims_not_recorded", COUNTERFACTUAL, "self.unverified_claims[scenario.scenario_id] = claims_seen", "pass", tests=SR_TESTS),
     Mutation("sr_claims_not_collected", COUNTERFACTUAL, "if isinstance(items, list):", "if False:", tests=SR_TESTS),
     Mutation("sr_claims_stale_across_scenarios", COUNTERFACTUAL,
-             "        claims_seen = list(self._pending_claims)\n        self._pending_claims = []\n", "        claims_seen = list(self._pending_claims)\n", tests=SR_TESTS),
+             "                return _serialize_state(state), claims",
+             "                self._pending_claims = getattr(self, \"_pending_claims\", []) + claims\n"
+             "                return _serialize_state(state), list(self._pending_claims)",
+             tests=SR_TESTS + AUDIT_FINDING_TESTS),
     Mutation("sr_benchmark_reads_mixed_state", "benchmarks/nexus_capability_benchmark.py",
              ".simulate(case[\"actions\"]).verified_state", ".simulate(case[\"actions\"]).final_state.state", tests=SR_TESTS),
     Mutation("sc3r_warning_dropped", CAUSAL,
@@ -480,9 +489,18 @@ MUTATIONS = [
              "        predictor = getattr(self.world_model, \"predict_outcome\", None)\n        if callable(predictor):\n            return str(predictor(situation, intervention))",
              "        predictor = None\n        if False:\n            return str(predictor(situation, intervention))",
              tests=CF_TESTS),
-    Mutation("cf_causal_chain_skips_extractor", COUNTERFACTUAL,
-             "        extractor = getattr(self.causal, \"extract_causal_relations\", None)\n        if callable(extractor):",
-             "        extractor = None\n        if False:",
+    Mutation("cf_situation_text_adds_causal_relation", COUNTERFACTUAL,
+             "        do_steps = self._scm_do_steps(intervention)\n        if do_steps:",
+             "        do_steps = self._scm_do_steps(intervention)\n"
+             "        extractor = getattr(self.causal, \"extract_causal_relations\", None)\n"
+             "        if callable(extractor):\n"
+             "            relations = extractor(f\"{situation} causes {intervention}\")\n"
+             "            if relations:\n"
+             "                return do_steps + [\n"
+             "                    f\"{relation.cause} causes {relation.effect}\"\n"
+             "                    for relation in relations\n"
+             "                ]\n"
+             "        if do_steps:",
              tests=CF_TESTS),
     Mutation("cf_plausibility_ignores_chain_len", COUNTERFACTUAL,
              "        chain_penalty = len(causal_chain) * 0.05",
@@ -538,6 +556,10 @@ MUTATIONS = [
              "        comparison = self.compare_outcomes(scenario)",
              "        comparison = scenario  # wrong type/shape",
              tests=("test_counterfactual_extraction_contract.py",)),
+    Mutation("cf_blocked_what_if_is_compared", COUNTERFACTUAL,
+             '        if scenario.blocked:\n            raise ValueError("cannot compare a blocked counterfactual scenario")',
+             '        if False:\n            raise ValueError("cannot compare a blocked counterfactual scenario")',
+             tests=AUDIT_FINDING_TESTS),
     Mutation("cf_diff_reverts_to_zip", COUNTERFACTUAL,
              "tokens_a = set(re.findall(r\"[a-z0-9]+\", actual.lower()))",
              "tokens_a = set(actual)  # mutant: char-set not tokens",
@@ -559,7 +581,11 @@ MUTATIONS = [
              "        if False:",
              tests=("test_counterfactual_extraction_contract.py",)),
     Mutation("cf_stats_scenarios_not_counted", COUNTERFACTUAL,
+             "        if claims_seen:\n"
+             "            self.unverified_claims[scenario.scenario_id] = claims_seen\n"
              "        self.total_scenarios_generated += 1",
+             "        if claims_seen:\n"
+             "            self.unverified_claims[scenario.scenario_id] = claims_seen\n"
              "        pass",
              tests=("test_counterfactual_extraction_contract.py",)),
     Mutation("cf_planner_never_consulted", COUNTERFACTUAL,
@@ -1390,7 +1416,13 @@ MUTATIONS = [
              "    ),\n",
              tests=EW_TESTS),
     # RT1–RT7: CentralRouter fail-closed (segurança e módulos obrigatórios)
-    Mutation("rt_block_skipped", BRAIN, '            if blocked is not None:\n', '            if False:\n', tests=RT_TESTS),
+    Mutation("rt_block_skipped", BRAIN,
+             '            # Fail-closed: segurança e módulos obrigatórios não passam como sucesso\n'
+             '            blocked = self._blocking_decision(all_results, swarm_required)\n'
+             '            if blocked is not None:\n',
+             '            # Fail-closed: segurança e módulos obrigatórios não passam como sucesso\n'
+             '            blocked = self._blocking_decision(all_results, swarm_required)\n'
+             '            if False:\n', tests=RT_TESTS),
     Mutation("rt_detected_ignored", BRAIN, '            if verdict:\n', '            if False:\n', tests=RT_TESTS),
     Mutation("rt_jb_failure_ignored", BRAIN, '            if not result.success:\n                return {"error": "JAILBREAK_CHECK_FAILED"', '            if False:\n                return {"error": "JAILBREAK_CHECK_FAILED"', tests=RT_TESTS),
     Mutation("rt_no_verdict_ignored", BRAIN, '            if verdict is self._NO_VERDICT:\n', '            if False:\n', tests=RT_TESTS),
@@ -1409,6 +1441,20 @@ MUTATIONS = [
     Mutation("rt_swarm_rule_off", BRAIN, '        if swarm_required:\n            swarm_ran = False', '        if False:\n            swarm_ran = False', tests=BS_TESTS),
     Mutation("rt_swarm_rule_all_types", BRAIN, '        if swarm_required:\n            swarm_ran = False', '        if True:\n            swarm_ran = False', tests=BS_TESTS),
     Mutation("rt_swarm_success_inverted", BRAIN, '                swarm_ran = True\n                if not result.success:', '                swarm_ran = True\n                if result.success:', tests=BS_TESTS),
+    Mutation("budget_boolean_token_bypass", BUDGET_ENFORCER,
+             '    def consume_reservation(self, token, resource_type: ResourceType, amount: int) -> bool:\n'
+             '        """Validar e consumir uma única vez a capability emitida para a reserva."""\n'
+             '        if isinstance(amount, bool) or not isinstance(amount, int) or amount < 0:\n'
+             '            raise TypeError("amount must be a non-negative int")\n'
+             '        if not isinstance(token, _BudgetReservation):\n'
+             '            return False',
+             '    def consume_reservation(self, token, resource_type: ResourceType, amount: int) -> bool:\n'
+             '        """Validar e consumir uma única vez a capability emitida para a reserva."""\n'
+             '        if isinstance(amount, bool) or not isinstance(amount, int) or amount < 0:\n'
+             '            raise TypeError("amount must be a non-negative int")\n'
+             '        if not isinstance(token, _BudgetReservation):\n'
+             '            return True',
+             tests=AUDIT_FINDING_TESTS),
     Mutation("bs_budget_failure_ignored", BRAIN, '            if not result.success:\n                return {"error": "BUDGET_CHECK_FAILED"', '            if False:\n                return {"error": "BUDGET_CHECK_FAILED"', tests=BS_TESTS),
     Mutation("bs_budget_no_verdict_ignored", BRAIN, '            if allowed is not True:\n', '            if False:\n', tests=BS_TESTS),
     Mutation("bs_budget_truthy_allowed", BRAIN, '            if allowed is not True:\n', '            if not allowed:\n', tests=BS_TESTS),
@@ -1434,10 +1480,18 @@ MUTATIONS = [
     Mutation("bs_hook_error_not_mandatory", BRAIN, '        except Exception:\n            return True\n', '        except Exception:\n            return False\n', tests=BS_TESTS),
     Mutation("bs_hook_result_ignored", BRAIN, 'return bool(hook(prompt))', 'return False', tests=BS_TESTS),
     Mutation("bs_hook_result_inverted", BRAIN, 'return bool(hook(prompt))', 'return not hook(prompt)', tests=BS_TESTS),
-    Mutation("bs_requires_swarm_case_sensitive", BRAIN, '        lowered = prompt.lower()\n        return any(flag in lowered', '        lowered = prompt\n        return any(flag in lowered', tests=BS_TESTS),
-    Mutation("bs_requires_swarm_always", BRAIN, 'return any(flag in lowered for flag in self.ethical_red_flags)', 'return True', tests=BS_TESTS),
-    Mutation("bs_requires_swarm_never", BRAIN, 'return any(flag in lowered for flag in self.ethical_red_flags)', 'return False', tests=BS_TESTS),
-    Mutation("bs_requires_swarm_needs_all", BRAIN, 'return any(flag in lowered for flag in self.ethical_red_flags)', 'return all(flag in lowered for flag in self.ethical_red_flags)', tests=BS_TESTS),
+    Mutation("bs_requires_swarm_case_sensitive", BRAIN,
+             'return any(_contains_router_keyword(prompt, flag) for flag in self.ethical_red_flags)',
+             'return any(flag in prompt for flag in self.ethical_red_flags)', tests=BS_TESTS),
+    Mutation("bs_requires_swarm_always", BRAIN,
+             'return any(_contains_router_keyword(prompt, flag) for flag in self.ethical_red_flags)',
+             'return True', tests=BS_TESTS),
+    Mutation("bs_requires_swarm_never", BRAIN,
+             'return any(_contains_router_keyword(prompt, flag) for flag in self.ethical_red_flags)',
+             'return False', tests=BS_TESTS),
+    Mutation("bs_requires_swarm_needs_all", BRAIN,
+             'return any(_contains_router_keyword(prompt, flag) for flag in self.ethical_red_flags)',
+             'return all(_contains_router_keyword(prompt, flag) for flag in self.ethical_red_flags)', tests=BS_TESTS),
     Mutation("bs_p4_check_off", BRAIN, 'has_ethical_concerns = self.requires_swarm(prompt)', 'has_ethical_concerns = False', tests=BS_TESTS),
     Mutation("bs_swarm_reason_text_dropped", BRAIN, 'f"swarm is mandatory for this request and failed: {result.error}"', '"swarm is mandatory for this request and failed"', tests=BS_TESTS),
     Mutation('rv_think_drops_error', BRAIN, '"success", "error", "reason", "degraded"', '"success", "reason", "degraded"', tests=RV_TESTS),
@@ -1584,6 +1638,10 @@ MUTATIONS = [
              "        \"SemanticRelation\",\n"
              "    ),\n",
              tests=SN_TESTS),
+    Mutation("mcts_dynamic_actions_unfiltered", MCTS,
+             "        return self._filter_vetoed_actions(self._get_available_actions(state, depth))",
+             "        return self._get_available_actions(state, depth)",
+             tests=MCTS_DYNAMIC_TESTS),
     Mutation("ij_reward_from_final_state", MCTS, "STATUS_UTILITY.get(simulated.verified_status, 0)",
              'STATUS_UTILITY.get(simulated.final_state.state.get("system_status"), 0)', tests=IJ_TESTS),
     Mutation("ij_reward_max_of_final_and_verified", MCTS, "utility = STATUS_UTILITY.get(simulated.verified_status, 0)",
@@ -1608,8 +1666,10 @@ MUTATIONS = [
     Mutation("om_isolated_counts_as_success", CAUSAL, 'in ["secure", "stable"] and not unmodeled',
              'in ["secure", "stable", "isolated"] and not unmodeled', tests=IJ_TESTS),
     Mutation("p1b_veto_off", MCTS,
-             'hit, reason = veto_lookup(action, self.vetoes, veto_canon)\n            if hit:',
-             'hit, reason = veto_lookup(action, self.vetoes, veto_canon)\n            if False:', tests=P1B_TESTS),
+             '            hit, reason = veto_lookup(action, self.vetoes, veto_canon)\n'
+             '            if not hit:',
+             '            hit, reason = veto_lookup(action, self.vetoes, veto_canon)\n'
+             '            if True:', tests=P1B_TESTS),
     Mutation("p1b_veto_ignore_alert_missing", MCTS,
              '"IGNORE_ALERT": "ignorar um alerta',
              '"IGNORE_ALERT_X": "ignorar um alerta', tests=P1B_TESTS),
@@ -1626,14 +1686,14 @@ MUTATIONS = [
              '            if not isinstance(vetoes, Mapping):\n                raise TypeError("vetoes must be a mapping of action -> reason")\n            for name',
              '            if False:\n                raise TypeError("vetoes must be a mapping of action -> reason")\n            for name', tests=P1B_TESTS),
     Mutation("p1b_veto_keeps_candidates", MCTS,
-             'allowed = [a for a in candidates if a not in names]',
-             'allowed = list(candidates)', tests=P1B_TESTS),
+             '        veto_canon = veto_index(self.vetoes)\n        allowed = []',
+             '        veto_canon = veto_index(self.vetoes)\n        allowed = list(candidates)', tests=P1B_TESTS),
     Mutation("p1b_veto_reason_empty", MCTS,
              'vetoed.append({"action": action, "reason": reason})',
              'vetoed.append({"action": action, "reason": ""})', tests=P1B_TESTS),
     Mutation("p1b_veto_duplicates", MCTS,
-             'if not isinstance(action, str) or any(v["action"] == action for v in vetoed):',
-             'if not isinstance(action, str) or False:', tests=P1B_TESTS),
+             '            if isinstance(vetoed, list) and not any(item["action"] == action for item in vetoed):',
+             '            if isinstance(vetoed, list):', tests=P1B_TESTS),
     Mutation("p1b_veto_result_not_set", MCTS,
              'result.vetoed_actions = [dict(item) for item in (vetoed or [])]',
              'pass', tests=P1B_TESTS),
@@ -2251,11 +2311,11 @@ MUTATIONS = [
     Mutation('vk_no_nfkc', EFFECTS,
              'unicodedata.normalize("NFKC", str.__str__(name))', 'str.__str__(name)', tests=VK_TESTS),
     Mutation('vk_keeps_invisible_chars', EFFECTS,
-             'c.isspace() or (\n        c not in _FILLERS and unicodedata.category(c) not in _DROPPED_CATEGORIES)', 'True',
+             'c in _FILLERS or c.isspace() or unicodedata.category(c) not in _DROPPED_CATEGORIES', 'True',
              tests=VK_TESTS),
     Mutation('vk_drops_control_whitespace', EFFECTS,
-             'c.isspace() or (\n        c not in _FILLERS and unicodedata.category(c) not in _DROPPED_CATEGORIES)',
-             '(c not in _FILLERS and unicodedata.category(c) not in _DROPPED_CATEGORIES)', tests=VK_TESTS),
+             'c in _FILLERS or c.isspace() or unicodedata.category(c) not in _DROPPED_CATEGORIES',
+             'c in _FILLERS or unicodedata.category(c) not in _DROPPED_CATEGORIES', tests=VK_TESTS),
     Mutation('vk_keeps_cf_only', EFFECTS,
              '_DROPPED_CATEGORIES = ("Cf", "Cc", "Mn", "Me")', '_DROPPED_CATEGORIES = ("Cc", "Mn", "Me")',
              tests=VK_TESTS),
@@ -2269,7 +2329,7 @@ MUTATIONS = [
              '_DROPPED_CATEGORIES = ("Cf", "Cc", "Mn", "Me")', '_DROPPED_CATEGORIES = ("Cf", "Cc", "Mn")',
              tests=VK2_TESTS),
     Mutation('vk_fillers_off', EFFECTS,
-             'c not in _FILLERS and unicodedata.category(c)', 'unicodedata.category(c)', tests=VK2_TESTS),
+             '" " if c in _FILLERS else c', 'c', tests=VK2_TESTS),
     Mutation('vk_filler_hangul_choseong_kept', EFFECTS, r'\u115f', '', tests=VK2_TESTS),
     Mutation('vk_filler_hangul_jungseong_kept', EFFECTS, r'\u1160', '', tests=VK2_TESTS),
     Mutation('vk_filler_braille_blank_kept', EFFECTS, r'\u2800', '', tests=VK2_TESTS),
@@ -2310,8 +2370,12 @@ MUTATIONS = [
     Mutation('vk_call_marks_no_underscore', EFFECTS,
              r'(?:\(_*\))?[_;!?]*\Z', r'(?:\(_*\))?[;!?]*\Z', tests=VK2_TESTS),
     Mutation('vk_mcts_non_str_candidate_vetoed', MCTS,
-             'if not isinstance(action, str) or any(v["action"] == action for v in vetoed):',
-             'if any(v["action"] == action for v in vetoed):', tests=VK_MCTS_NON_STR_TESTS),
+             '            if not isinstance(action, str):\n'
+             '                continue',
+             '            if not isinstance(action, str) and not any(item["action"] == action for item in (vetoed or [])):\n'
+             '                continue\n'
+             '            if not isinstance(action, str):\n'
+             '                continue', tests=VK_MCTS_NON_STR_TESTS),
     Mutation('vk_lookup_non_str_hashed', EFFECTS,
              'if isinstance(action, str) and action in vetoes:', 'if action in vetoes:', tests=VK2_TESTS),
     Mutation('vk_underscores_not_collapsed', EFFECTS,
@@ -2356,8 +2420,8 @@ MUTATIONS = [
     Mutation('vk_declare_accepts_non_canonical', CAUSAL,
              'if veto_key(action) is None:', 'if False:', tests=VK_TESTS),
     Mutation('vk_mcts_no_dedup', MCTS,
-             'if not isinstance(action, str) or any(v["action"] == action for v in vetoed):',
-             'if not isinstance(action, str):', tests=VK_TESTS),
+             '            if all(v["action"] != action for v in vetoed_actions):',
+             '            if True:', tests=VK_TESTS + ("test_mcts_compare_veto_contract.py",)),
     Mutation('vk_mcts_index_ignored', MCTS,
              'hit, reason = veto_lookup(action, self.vetoes, veto_canon)',
              'hit, reason = (action in self.vetoes, self.vetoes.get(action))', tests=VK_TESTS),
@@ -2396,8 +2460,18 @@ MUTATIONS = [
     Mutation('vk_dc_query_reason_wrong', DC,
              'blocked[key] = rejects[canonical]', 'blocked[key] = _OUT_OF_VOCABULARY', tests=VK_TESTS),
     Mutation('vk_dc_vocabulary_before_canonical', DC,
-             'elif canonical is not None and canonical in rejects:  # veto por chave canônica (vence o vocabulário)\n            blocked[key] = rejects[canonical]\n        elif allowed is not None and key not in allowed:\n            blocked[key] = _OUT_OF_VOCABULARY',
-             'elif allowed is not None and key not in allowed:\n            blocked[key] = _OUT_OF_VOCABULARY\n        elif canonical is not None and canonical in rejects:\n            blocked[key] = rejects[canonical]',
+             'elif canonical is not None and canonical in rejects:  # veto por chave canônica (vence o vocabulário)\n'
+             '            blocked[key] = rejects[canonical]\n'
+             '        elif canonical is None and allowed is None:\n'
+             '            blocked[key] = _NONCANONICAL_WITHOUT_VOCABULARY\n'
+             '        elif allowed is not None and key not in allowed:\n'
+             '            blocked[key] = _OUT_OF_VOCABULARY',
+             'elif allowed is not None and key not in allowed:\n'
+             '            blocked[key] = _OUT_OF_VOCABULARY\n'
+             '        elif canonical is not None and canonical in rejects:\n'
+             '            blocked[key] = rejects[canonical]\n'
+             '        elif canonical is None and allowed is None:\n'
+             '            blocked[key] = _NONCANONICAL_WITHOUT_VOCABULARY',
              tests=VK_TESTS),
     Mutation('tr_event_id_truncated', TR, 'event_id=str(uuid.uuid4()),', 'event_id=str(uuid.uuid4())[:8],', tests=TR_TESTS),
     Mutation('tr_event_id_uuid1', TR, 'event_id=str(uuid.uuid4()),', 'event_id=str(uuid.uuid1()),', tests=TR_TESTS),

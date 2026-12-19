@@ -45,6 +45,13 @@ class CompareAllowedFuturesVetoContractTests(unittest.TestCase):
         self.assertEqual(out["vetoed_futures"], [0])
         self.assertEqual(out["vetoed_actions"], [{"action": "BLOCK", "reason": "review before use"}])
 
+    def test_same_vetoed_action_text_is_listed_once_across_futures(self):
+        out = compare_allowed_futures(
+            _WorldModel(), [["BLOCK", "BLOCK"], ["BLOCK"], ["KEEP"]], vetoes={"BLOCK": "r"}
+        )
+        self.assertEqual(out["vetoed_futures"], [0, 1])
+        self.assertEqual(out["vetoed_actions"], [{"action": "BLOCK", "reason": "r"}])
+
 
 if __name__ == "__main__":
     unittest.main()

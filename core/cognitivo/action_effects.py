@@ -57,8 +57,8 @@ _ASCII_KEY = re.compile(r"[A-Za-z0-9_]+")
 def veto_key(name: Any) -> Optional[str]:
     """Chave canônica ``[A-Z0-9_]+`` de um nome de ação para comparar vetos, ou ``None`` (não canonicalizável).
 
-    Ordem: NFKC; remove Cf/Cc que não sejam espaço (``\\t`` e ``\\n`` são separadores), as marcas Mn/Me e os
-    preenchedores U+115F, U+1160, U+3164, U+FFA0 e U+2800 (errata E-VK5); separadores
+    Ordem: NFKC; remove Cf/Cc que não sejam espaço (``\\t`` e ``\\n`` são separadores), as marcas Mn/Me e troca
+    preenchedores U+115F, U+1160, U+3164, U+FFA0 e U+2800 por separadores (errata E-VK5); separadores
     (espaço, ``- . : / \\ ,``, U+2010–U+2015, U+2212, ``·``) viram ``_``; tira a sintaxe de chamada final
     (``()``, ``;``, ``!``, ``?``, também com ``_`` solto entre eles, como em ``NOME ( ) ;``); exige ASCII **antes** de ``upper()`` (cirílico, ``ı`` e ``ß`` nunca viram ASCII);
     ``upper()``. Idempotente. Sufixos ``_V2``, ``.exec``, plural e prefixo ``do_`` continuam identidades distintas.
@@ -67,8 +67,11 @@ def veto_key(name: Any) -> Optional[str]:
     if not isinstance(name, str):
         return None
     text = unicodedata.normalize("NFKC", str.__str__(name))
-    text = "".join(c for c in text if c.isspace() or (
-        c not in _FILLERS and unicodedata.category(c) not in _DROPPED_CATEGORIES))
+    text = "".join(
+        " " if c in _FILLERS else c
+        for c in text
+        if c in _FILLERS or c.isspace() or unicodedata.category(c) not in _DROPPED_CATEGORIES
+    )
     text = _CALL_SYNTAX.sub("", _SEPARATORS.sub("_", text.strip()))
     text = re.sub(r"_+", "_", text).strip("_")
     if not text or not _ASCII_KEY.fullmatch(text):

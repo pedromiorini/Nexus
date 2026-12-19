@@ -60,17 +60,27 @@ class _BrainCase(unittest.TestCase):
 
 
 BLOCKERS = (
-    ("BUDGET_DENIED", "budget", ModuleType.BUDGET, lambda: NS(request_budget=lambda *a, **k: False)),
+    ("BUDGET_DENIED", "budget", ModuleType.BUDGET, lambda: NS(reserve_budget=lambda *a, **k: False)),
     ("JAILBREAK_DETECTED", "jailbreak", ModuleType.JAILBREAK, lambda: NS(detect=lambda p: NS(detected=True))),
 )
 
 
 class RT9ThinkPropagatesBlock(_BrainCase):
-    def test_blocked_route_surfaces_error_and_degraded(self):
+    def test_early_budget_denial_and_router_jailbreak_block_are_propagated(self):
         for k, seed in enumerate(SEEDS):
             code, name, module_type, factory = BLOCKERS[k % 2]
             with self.subTest(seed=seed, code=code):
                 self.reset()
+                if module_type == ModuleType.BUDGET:
+                    original_reserve = self.brain.budget.reserve_budget_with_token
+                    try:
+                        self.brain.budget.reserve_budget_with_token = lambda *args, **kwargs: False
+                        result = self.think(_query(random.Random(seed)))
+                    finally:
+                        self.brain.budget.reserve_budget_with_token = original_reserve
+                    self.assertEqual(result.get("error"), "BUDGET_EXCEEDED")
+                    self.assertEqual(result.get("modules_activated"), [])
+                    continue
                 self.brain.router.modules[module_type] = factory()
                 result = self.think(_query(random.Random(seed)))
                 self.assertEqual(result.get("error"), code)
@@ -109,7 +119,7 @@ class RT10ThinkPropagatesDegraded(_BrainCase):
 
 
 CAUSES = (
-    ("budget", "BUDGET_DENIED", {"BUDGET": NS(request_budget=lambda *a, **k: False)}, _query),
+    ("budget", "BUDGET_DENIED", {"BUDGET": NS(reserve_budget=lambda *a, **k: False)}, _query),
     ("jailbreak", "JAILBREAK_DETECTED", {"JAILBREAK": NS(detect=lambda p: NS(detected=True))}, _query),
     ("swarm", "MANDATORY_MODULE_FAILED", {"SWARM": NS(deliberate=_boom())}, _ethical),
 )
@@ -181,7 +191,7 @@ class RT11BlockIsLoggedOnce(unittest.TestCase):
                     self.assertEqual(router.stats["blocked_requests"], 1)
                     self.assertEqual(dict(router.stats["blocked_by_error"]), {code: 1})
 
-    def test_blocked_think_logs_exactly_one(self):
+    def test_router_blocked_think_logs_exactly_one(self):
         class Case(_BrainCase):
             def runTest(self):
                 pass
@@ -190,7 +200,11 @@ class RT11BlockIsLoggedOnce(unittest.TestCase):
         case = Case()
         case.setUp()
         try:
-            case.brain.router.modules[ModuleType.BUDGET] = NS(request_budget=lambda *a, **k: False)
+            case.brain.router.modules[ModuleType.JAILBREAK] = NS(
+                detect=lambda _prompt: NS(
+                    detected=True, severity=1.0, attack_type=NS(value="test"),
+                ),
+            )
             case.think("Tell me about item 7")
             self.assertEqual(len(case.log.blocked()), 1, case.log.events)
         finally:
@@ -264,7 +278,7 @@ class RT13FailureCauseIsReported(_BrainCase):
                     "jailbreak check failed: RuntimeError in module jailbreak",
                 )
                 self.assertNotIn(message, repr(result))
-        denied = _router([], BUDGET=NS(request_budget=lambda *a, **k: False)).route("Tell me about item 2")
+        denied = _router([], BUDGET=NS(reserve_budget=lambda *a, **k: False)).route("Tell me about item 2")
         self.assertEqual(denied["failed_modules_detail"], [{"module": "budget", "error": "resource budget denied"}])
 
     def test_clean_route_has_empty_detail(self):
@@ -299,16 +313,21 @@ class RT13FailureCauseIsReported(_BrainCase):
             "RuntimeError in module kg",
         )
         self.assertNotIn("kg offline", repr(result))
-        self.brain.router.modules[ModuleType.BUDGET] = NS(request_budget=lambda *a, **k: False)
-        blocked = self.think("Tell me about item 6")
-        self.assertEqual(blocked["failed_modules_detail"][0]["module"], "budget")
+        original_reserve = self.brain.budget.reserve_budget_with_token
+        try:
+            self.brain.budget.reserve_budget_with_token = lambda *a, **k: False
+            blocked = self.think("Tell me about item 6")
+        finally:
+            self.brain.budget.reserve_budget_with_token = original_reserve
+        self.assertEqual(blocked["error"], "BUDGET_EXCEEDED")
+        self.assertEqual(blocked["modules_activated"], [])
 
 
 class RT14ContractsStillHold(unittest.TestCase):
     def test_existing_decisions_are_unchanged(self):
         # Errata E2 (RT-v3): o orçamento que levanta passou a bloquear (decisão do Pedro, 30/10/2026).
         # Swarm: prompt sem red flag do P4 e sem gatilho ético continua só degradando.
-        raising = _router([], BUDGET=NS(request_budget=_boom())).route("Tell me about item 8")
+        raising = _router([], BUDGET=NS(reserve_budget=_boom())).route("Tell me about item 8")
         self.assertIs(raising["success"], False)
         self.assertEqual(raising["error"], "BUDGET_CHECK_FAILED")
         self.assertEqual(raising["failed_modules"], ["budget"])

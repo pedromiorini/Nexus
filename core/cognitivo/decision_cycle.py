@@ -11,7 +11,8 @@ congelado no import) somado a ``rejects``; ``rejects=None`` e ``{}`` mantêm o p
 chave normalizada não esteja nele é rejeitado (cobre grafias com caracteres invisíveis,
 largura total, pontuação etc.). O veto também compara a chave canônica ``veto_key`` (caixa, separadores,
 invisíveis, ``()`` final), então a grafia alternativa de um operador vetado é rejeitada com o motivo do veto,
-não com o do vocabulário. O motivo do padrão/``rejects`` vence o do vocabulário.
+não com o do vocabulário. Sem ``allowed`` explícito, operadores sem chave canônica de veto também são rejeitados.
+O motivo do padrão/``rejects`` vence o do vocabulário.
 
 ``OPERATOR_NO_CHANGE`` (errata E-DC8): se ``apply`` levanta, o operador selecionado é mantido
 em ``selected`` com ``applied=False``, mas o impasse e o subgoal registram que a aplicação não
@@ -59,6 +60,7 @@ _IMPASSE_CODES = {
 }
 
 _OUT_OF_VOCABULARY = "operador fora do vocabulário permitido"
+_NONCANONICAL_WITHOUT_VOCABULARY = "operador sem chave canônica segura; exige allowed explícito"
 
 
 
@@ -215,6 +217,8 @@ def _decide(proposals: List[Tuple[str, str]], rejects: Dict[str, str],
             blocked[key] = rejects[key]
         elif canonical is not None and canonical in rejects:  # veto por chave canônica (vence o vocabulário)
             blocked[key] = rejects[canonical]
+        elif canonical is None and allowed is None:
+            blocked[key] = _NONCANONICAL_WITHOUT_VOCABULARY
         elif allowed is not None and key not in allowed:
             blocked[key] = _OUT_OF_VOCABULARY
     rejected = {spelling[key]: blocked[key] for key in spelling if key in blocked}
@@ -257,7 +261,8 @@ def select_operator(
     """Seleciona um operador ou devolve um impasse. Puro: não aplica nada.
 
     ``rejects`` soma ao veto padrão (aditivo); ``use_default_rejects=False`` desliga o padrão.
-    ``allowed`` (lista/tupla não vazia) fecha o vocabulário de operadores; ``None`` não restringe.
+    ``allowed`` (lista/tupla não vazia) fecha o vocabulário de operadores; sem ele, operadores sem chave canônica
+    segura para comparação de veto são rejeitados.
     """
     items = _proposals(proposals)
     return _decide(items, _rejects(rejects, use_default_rejects), _better(better), _allowed(allowed))

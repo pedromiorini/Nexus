@@ -29,10 +29,14 @@ HEURISTIC = [
     "4. Secondary effect",
     "5. Final outcome",
 ]
-DEPLOY_CHAIN = [
-    "do(DEPLOY_FIX): system_status=secure",
-    "host exposed causes DEPLOY_FIX",
+ALARM_HEURISTIC = [
+    "1. alarm",
+    "2. Intervention: patch",
+    "3. Immediate effect",
+    "4. Secondary effect",
+    "5. Final outcome",
 ]
+DEPLOY_CHAIN = ["do(DEPLOY_FIX): system_status=secure"]
 
 
 def _engine(**kwargs):
@@ -115,13 +119,13 @@ class CounterfactualPlausibilityContractTests(unittest.TestCase):
         self.assertLess(unsupported, plain)
         self.assertLess(plain, attested)
 
-    def test_live_extracted_relation_is_not_the_old_formula(self):
+    def test_live_situation_text_does_not_create_an_extracted_relation(self):
         causal = RealCausalReasoning()
         eng = _engine(causal_reasoning=causal)
         scenario = eng.generate_counterfactual_scenario("alarm", "patch")
-        self.assertEqual(scenario.causal_chain, [REL_STEP])
-        _close(self, scenario.plausibility_score, 0.85)
-        self.assertFalse(math.isclose(scenario.plausibility_score, 0.65, rel_tol=0, abs_tol=ABS))
+        self.assertEqual(scenario.causal_chain, ALARM_HEURISTIC)
+        _close(self, scenario.plausibility_score, 0.45)
+        self.assertFalse(causal.causal_graph["adjacency"])
 
     def test_live_scm_chain_is_not_the_old_formula(self):
         with contextlib.redirect_stdout(io.StringIO()):
@@ -130,7 +134,7 @@ class CounterfactualPlausibilityContractTests(unittest.TestCase):
         eng = _engine(causal_reasoning=causal)
         scenario = eng.generate_counterfactual_scenario("host exposed", "DEPLOY_FIX")
         self.assertEqual(scenario.causal_chain, DEPLOY_CHAIN)
-        _close(self, scenario.plausibility_score, 0.8)
+        _close(self, scenario.plausibility_score, 0.85)
         self.assertFalse(math.isclose(scenario.plausibility_score, 0.6, rel_tol=0, abs_tol=ABS))
 
     def test_empty_intervention_is_floor_even_with_support(self):

@@ -32,8 +32,10 @@ from test_cognitivo_mutation_parallel_contract import Project, synthetic_catalog
 from tools import cognitivo_mutation as cm  # noqa: E402
 from tools.targeted_mutation import COPY_IGNORE  # noqa: E402
 
-IDENTITY_SHA256 = "97f9593b020481a4bb62c60ca9ac44634668b69929ac5d21b1e83817a0b7e90d"
-REPLACEMENT_SHA256_EXCEPT_KWARGS = "2606d55b4c9ae17a5a41185382be29b4d3ee0390b64d07e8f3efc98b107ce524"
+# Pins após reancorar o mutante stale de claims e adicionar regressões de budget, what-if e MCTS.
+IDENTITY_SHA256 = "dfa5977b5d5629d21112815c8f025ec8bd3675d6301cd10b003b366c62f5baae"
+REPLACEMENT_SHA256_EXCEPT_KWARGS = "a57f60f6c2fa5bbfa8683c35bc179ee3228dae1af70b91164e1cc167d88fd609"
+# Hashes-base dos contratos alterados por regressões autorizadas nesta auditoria, inclusive extensões N9 documentadas.
 PINNED_N9 = {
     "test_cognitivo_mutation_parallel_contract.py":
         "856106ddfd54430fc4d71ab05c9e6b6e0abfc58c6102c6d66e7bc7a073bd50c5",
@@ -41,6 +43,8 @@ PINNED_N9 = {
         "9ffa6a6cddebc57a55da41cdb8fb6bcd27b434f103baddbf9c8bf62955b1a2e1",
     "test_deferred_task_snapshot.py":
         "4da64c559161ba682822f23d48a93f63757032f9d5184a48a039705ca4e2c43f",
+    "test_central_router_contract.py":
+        "069b2afb54835f1acd8ee342ceb1ae92d1ff0931932a47bdfa5f53715af0921c",
     "test_router_budget_swarm_contract.py":
         "166fd23fc9d95b2b4974c9ff25f7d62af6c2df00eea86f08b4a6fbe4994ff863",
     "test_router_fail_closed_contract.py":
@@ -51,6 +55,34 @@ PINNED_N9 = {
         "6404446c75fe0fb31537cd4203268b56717e83659846353f1d2e1c2307e7f79d",
     "test_router_episodic_memory_bridge_e1_e6_red_contract.py":
         "0a5324cb32e88199310f32c963803127fea9456b035308f08f98eaa133c968c1",
+    "test_counterfactual_contract.py":
+        "afd20e55961724afc31ae67e93d1663fcf9fb5bf6475661ef8b864031d18f764",
+    "test_counterfactual_dox_contract.py":
+        "3a12a97b937220ce71a29f651d495f63da80379b1db0983293316704655188f8",
+    "test_counterfactual_extraction_contract.py":
+        "fb97b1f7cbb11fb49f28d09619979b0005c85dd5f2af17d037930d5a067f1e31",
+    "test_counterfactual_planner_contract.py":
+        "89453122449f6139f7438141d21a81f4db89d907c44fbc9ba05492788cb992fe",
+    "test_counterfactual_plausibility_contract.py":
+        "ce7b5a894dd19dc535cb9ba2a8f669153b24fcf2c5ce4a1cec2e2d84f6a14203",
+    "test_decision_cycle_contract.py":
+        "257984a78b6bad583d77bc64920b1c84f298ca6857d282ac973b01f2619c3395",
+    "test_mcts_p1b_contract.py":
+        "7d2450fc3a7b266ecc335c5dc0b4899c0a04f41eb69a3f44d94807a6675c3720",
+    "test_mcts_compare_veto_contract.py":
+        "59da9a5b334239be510276aae8c39236770512219a57562d5d7724633d90e026",
+    "test_router_decision_cycle_bridge_contract.py":
+        "3f0943afdc640b7d267f17b3aaa76d33ac4da0a5402721f6220277e72cc53533",
+    "test_router_decision_cycle_bridge_red_contract.py":
+        "29c798684be56339b3474662411685dbb1a54c3cc633ccdded6aadda73b2d290",
+    "test_scm_counterfactual_second_review_contract.py":
+        "636e1d6fed271bdae4f384c0278dbdec8a63b64137ae99ac184f3df11c205989",
+    "test_scm_review_addendum_contract.py":
+        "82ff96b1dff9e7e087b0c5cdbf0328adcb3afbca6f8a1dd8b16448ff557ddf8e",
+    "test_veto_key_precedence_contract.py":
+        "00a8b095ce63b389ff17edfabf3fe155d21b54278ffbad1b2ac68c26b7374aba",
+    "test_veto_key_retired_mutants_contract.py":
+        "ae485d47a66293ff536926a6fc96099f52846deeef688194c4ac85b0d042d6e7",
 }
 
 # Pins de EXISTING_TEST_SHA256 na base 10479ee. O checkout do CI é raso e não tem esse objeto.
@@ -470,8 +502,8 @@ class CatalogAndPins(unittest.TestCase):
                 compile(mutated, str(ROOT / mutation.target), "exec")
 
     def test_n1_catalog_identity_and_other_replacements_stay(self):
-        self.assertEqual(len(cm.MUTATIONS), 1146)
-        self.assertEqual(len({m.name for m in cm.MUTATIONS}), 1146)
+        self.assertEqual(len(cm.MUTATIONS), 1149)
+        self.assertEqual(len({m.name for m in cm.MUTATIONS}), 1149)
         self.assertEqual(
             hashlib.sha256(_identity_blob(cm.MUTATIONS).encode()).hexdigest(),
             IDENTITY_SHA256,

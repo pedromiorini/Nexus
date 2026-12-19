@@ -324,7 +324,7 @@ class RouterPromptPrivacyTests(unittest.TestCase):
     def test_debug_enabled_keeps_trace_but_never_echoes_prompt(self):
         prompt = "DEBUG_PRIVATE_CANARY_8e42: " + "private text " * 12
         router = self._router()
-        router._decide_request_type = lambda _prompt, _start: (
+        router._decide_request_type = lambda _prompt, _start, _budget_result=None: (
             RequestType.QUERY,
             {"selected": "query", "proposed": ["query"]},
         )

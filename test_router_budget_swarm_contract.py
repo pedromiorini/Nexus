@@ -4,7 +4,9 @@ Contrato pré-registrado em docs/cognitivo/AUDITORIA_2026-10-22.md (seção «or
 Swarm obrigatório», protocolo RT-v3, errata E2 e E3). Seeds fixas random.Random(20261101 + k),
 k = 0..19; módulos falsos escritos aqui.
 """
+import contextlib
 import inspect
+import io
 import random
 import unittest
 from types import SimpleNamespace as NS
@@ -19,7 +21,7 @@ from core.constitutional_brain import (
     RequestType,
     ResourceType,
 )
-from test_router_fail_closed_contract import _boom, _Guard, _modules, _query
+from test_router_fail_closed_contract import _budget_capabilities, _boom, _Guard, _modules, _query
 from test_router_review_addendum_contract import _BrainCase, _Recorder
 
 SEEDS = [20261101 + k for k in range(20)]
@@ -69,6 +71,8 @@ def _build(calls, ethics=None, **overrides):
             modules.pop(module, None)
         else:
             modules[module] = value
+    if ModuleType.BUDGET in modules:
+        modules[ModuleType.BUDGET] = _budget_capabilities(modules[ModuleType.BUDGET])
     router = CentralRouter(modules, ethics if ethics is not None else _Ethics())
     router.vram_guard = _Guard()
     return router
@@ -109,7 +113,7 @@ class BS1BudgetRaising(unittest.TestCase):
                     raise RuntimeError(text)
 
                 log = _Recorder()
-                router = _build(calls, BUDGET=NS(request_budget=failing), LOG=log)
+                router = _build(calls, BUDGET=NS(reserve_budget=failing), LOG=log)
                 prompt = _query(rng)
                 first = router.route(prompt)
                 _blocked(self, first, "BUDGET_CHECK_FAILED", ["budget"], calls, {"jailbreak"})
@@ -141,14 +145,14 @@ class BS2MissingOrNoVerdict(unittest.TestCase):
             verdict = verdicts[k % len(verdicts)]
             with self.subTest(seed=seed, verdict=verdict):
                 calls = []
-                router = _build(calls, BUDGET=NS(request_budget=lambda *a, v=verdict, **kw: v))
+                router = _build(calls, BUDGET=NS(reserve_budget=lambda *a, v=verdict, **kw: v))
                 result = router.route(_query(random.Random(seed)))
                 _blocked(self, result, "BUDGET_CHECK_FAILED", ["budget"], calls, {"jailbreak"})
 
     def test_false_is_still_denied_and_true_passes(self):
-        denied = _build([], BUDGET=NS(request_budget=lambda *a, **kw: False)).route("Tell me about item 4")
+        denied = _build([], BUDGET=NS(reserve_budget=lambda *a, **kw: False)).route("Tell me about item 4")
         _blocked(self, denied, "BUDGET_DENIED", ["budget"])
-        clean = _build([], BUDGET=NS(request_budget=lambda *a, **kw: True)).route("Tell me about item 4")
+        clean = _build([], BUDGET=NS(reserve_budget=lambda *a, **kw: True)).route("Tell me about item 4")
         self.assertIs(clean["success"], True)
         self.assertIs(clean["degraded"], False)
         self.assertEqual(clean["failed_modules"], [])
@@ -166,7 +170,7 @@ class BS3NoExemption(unittest.TestCase):
             absent = seed % 4 < 2
             with self.subTest(seed=seed, prompt=prompt, context=context, absent=absent):
                 calls = []
-                budget = None if absent else NS(request_budget=_boom())
+                budget = None if absent else NS(reserve_budget=_boom())
                 result = _build(calls, BUDGET=budget).route(prompt, context)
                 _blocked(self, result, "BUDGET_CHECK_FAILED", ["budget"], calls, {"jailbreak"})
 
@@ -244,14 +248,16 @@ class BS5GuardCompatibility(unittest.TestCase):
 
 
 class BS6ModifiedPlan(unittest.TestCase):
-    def test_plan_without_budget_or_without_mandatory_swarm_blocks(self):
+    def test_plan_without_budget_uses_early_reservation_but_missing_swarm_blocks(self):
         for k, seed in enumerate(SEEDS):
             rng = random.Random(seed)
             with self.subTest(seed=seed):
                 if k % 2 == 0:
                     ethics = _PlanEthics([[ModuleType.JAILBREAK], [ModuleType.LOG]])
-                    result = _build([], ethics=ethics).route(_query(rng))
-                    _blocked(self, result, "BUDGET_CHECK_FAILED", ["budget"])
+                    calls = []
+                    result = _build(calls, ethics=ethics).route(_query(rng))
+                    self.assertIs(result["success"], True)
+                    self.assertEqual(calls, ["budget", "jailbreak", "log"])
                 else:
                     ethics = _PlanEthics([[ModuleType.JAILBREAK, ModuleType.BUDGET], [ModuleType.LOG]])
                     result = _build([], ethics=ethics).route(f"Is this moral case {rng.randrange(10**6)}?")
@@ -302,18 +308,21 @@ class BS7Integrated(_BrainCase):
                 enforcer.start_session()
                 self.assertIs(router.route(prompt + " third")["success"], True)
 
-    def test_think_surfaces_a_failing_router_budget(self):
+    def test_think_surfaces_a_failing_early_budget_reservation(self):
         for seed in SEEDS:
             with self.subTest(seed=seed):
                 self.reset()
-                self.brain.router.modules[ModuleType.BUDGET] = NS(request_budget=_boom("router-budget-down"))
                 before = self.brain.router.get_statistics()["blocked_by_error"].get("BUDGET_CHECK_FAILED", 0)
-                result = self.think(_query(random.Random(seed)))
+                original_reserve = self.brain.budget.reserve_budget_with_token
+                try:
+                    self.brain.budget.reserve_budget_with_token = _boom("budget-reservation-down")
+                    result = self.think(_query(random.Random(seed)))
+                finally:
+                    self.brain.budget.reserve_budget_with_token = original_reserve
                 self.assertEqual(result.get("error"), "BUDGET_CHECK_FAILED")
-                self.assertIs(result.get("degraded"), True)
-                self.assertEqual(result.get("failed_modules"), ["budget"])
+                self.assertEqual(result.get("modules_activated"), [])
                 after = self.brain.router.get_statistics()["blocked_by_error"].get("BUDGET_CHECK_FAILED", 0)
-                self.assertEqual(after, before + 1)
+                self.assertEqual(after, before)
 
     def test_think_with_intact_budget_is_not_blocked(self):
         for seed in SEEDS:
@@ -322,6 +331,19 @@ class BS7Integrated(_BrainCase):
                 result = self.think(_query(random.Random(seed)))
                 self.assertFalse(result.get("error"))
                 self.assertNotEqual(result.get("success"), False)
+
+    def test_think_reserves_exactly_one_unit_with_or_without_router(self):
+        resource = ResourceType.REASONING_CYCLES
+        self.assertIs(self.brain.router.modules[ModuleType.BUDGET], self.brain.budget)
+        for use_router in (True, False):
+            with self.subTest(use_router=use_router):
+                self.reset()
+                self.brain.budget.start_session()
+                before = self.brain.budget.usage[resource]
+                with contextlib.redirect_stdout(io.StringIO()):
+                    result = self.brain.think(_query(random.Random(20261219)), use_router=use_router)
+                self.assertFalse(result.get("error"), result)
+                self.assertEqual(self.brain.budget.usage[resource], before + 1)
 
 
 class BS8NoNewSurface(unittest.TestCase):
@@ -372,7 +394,7 @@ class BS9Contract(unittest.TestCase):
     def test_signature_and_block_keys(self):
         params = list(inspect.signature(CentralRouter._aggregate_results).parameters)
         self.assertEqual(params, ["self", "results", "request_type", "context"])
-        result = _build([], BUDGET=NS(request_budget=_boom())).route("x" * 300)
+        result = _build([], BUDGET=NS(reserve_budget=_boom())).route("x" * 300)
         _blocked(self, result, "BUDGET_CHECK_FAILED", ["budget"])
         self.assertNotIn("prompt", result)
         self.assertEqual(result["request_type"], RequestType.QUERY.value)
