@@ -7,6 +7,14 @@ tests: CURRENT_TESTS
 bandit_low: 139
 -->
 
+## Implementação local — escopos exatos e revogação por efeito — 2026-12-20
+
+- **Base e autorização:** worktree `/workspace/Nexus-delegated-authorization-contracts-20261220`, branch `work/delegated-authorization-contracts-20261220`, base/HEAD `7e0b7e6ecc686cd09456a3a2d87051f14bd81d0c`. Implementação local autorizada; continua unstaged, sem commit, push, PR, merge ou alteração em `main`.
+- **Contrato:** `core.authorization_policy` implementa capacidades exatas, contenção de escopo e sequência ordenada que falha fechado. `RealToolUse` vincula o grant ao par ferramenta/`permission_level`; o lock local cobre rechecagem final e callback síncrono do executor/cache. No caminho de cache, lock externo permanece até a avaliação da expressão de retorno em `execute_tool`.
+- **Achado concorrente e correção:** revisões independentes encontraram corrida gate→callback e, após a primeira correção, janela callback do cache→retorno. O revisor final também identificou que uma espera fixa de 50 ms após evento preliminar podia deixar as regressões passar sob escalonamento adverso. Os três testes foram atualizados com `RLock` instrumentado, que registra tentativa de aquisição e se o lock está contido por outra thread no instante efetivo, sem essa inferência temporal. Revogação concorrente de outra thread aguarda o efeito síncrono local terminar; no cache, aguarda também a avaliação do retorno. Revogação reentrante dentro do executor não cancela a operação atual, mas bloqueia chamadas/efeitos posteriores.
+- **Validação final:** após a instrumentação, o contrato dedicado passou 18/18, nove módulos relacionados 66/66 e cinco testes de consistência documental 65/65. A suíte completa passou 2.085 testes em 156,324 s, 9 skips e 5 expected failures. Ruff, `py_compile`, Bandit focalizado, `git diff --check` e whitespace/newline dos arquivos novos passaram.
+- **Limites:** grant ainda não autentica principal/emissor, cadeia ou expiração; não há grant-filho, sink remoto, CI hospedada, matriz Python, coverage nem mutação específica. O runner genérico não torna check e sink remoto atômicos. A checagem Bandit cobriu somente `core/authorization_policy.py`, sem equivaler a clearance de segurança.
+
 ## Correção local — supressão de mensagens brutas de exceção no `CentralRouter`/`EthicsGuard` — 2026-12-17
 
 - **Base e escopo:** worktree `/workspace/Nexus-redact-routed-prompt-logs-20261217`, branch `feat/redact-routed-prompt-logs-20261217`, `HEAD`/`origin/main` `2f1d6a564ec5bbf922f60ac9a1539f0057417493`. Mudanças e validações somente locais; sem stage, commit, push, PR, merge ou alteração em `main`.

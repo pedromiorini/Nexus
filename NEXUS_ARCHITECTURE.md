@@ -30,6 +30,7 @@ Ferramentas de auditoria e CI
 | Fila | `core/deferred_task_queue.py` | prioridade, retry, capacidade, snapshots | snapshot não é persistência física nem exactly-once |
 | Memória | `core/hierarchical_memory.py` (reexport em `core/constitutional_brain.py`) | armazenamento e fallback SQL parametrizado | busca semântica depende de dependências opcionais |
 | Validação de ferramentas | `core/tool_validator.py` (reexport no core) | valida definições, parâmetros, tipos e orçamento de timeout; consulta a política de permissão | filtros por texto são heurísticos; não é sandbox nem substitui o gate no executor |
+| Política por capacidade/efeito | `core/authorization_policy.py` (integrada a `RealToolUse`) | compara escopos imutáveis por pares exatos; gate e callback local síncrono compartilham o lock de permissão; no cache, lock externo cobre gate até retorno de `execute_tool` | não autentica principal/emissor, cria grant delegado nem torna atômico o check e um sink externo |
 | Recuperação por objetivos | `core/goal_conditioned_retrieval.py` (reexport no core) | filtra e ordena IDs candidatos com prioridades e sinais de relevância ligados a objetivos explícitos | pontuação usa heurísticas simples de palavras-chave e só avalia candidatos fornecidos |
 | Clustering de reminiscência | `core/reminiscence_bump.py` (reexport no core) | calcula agrupamentos temporais, faixas etárias e estatísticas a partir de memórias fornecidas | limiares e razões são heurísticos; não validam uma teoria psicológica nem registros autobiográficos reais |
 | Episódios | `RealEpisodicMemory` no core | episódios, vínculos e médias SQLite | escopo local, sem garantia distribuída |
@@ -64,7 +65,7 @@ O inventário de dependências opcionais da auditoria procura marcadores no mon�
 ## Fronteiras de integração
 
 - O `CentralRouter` coordena componentes, mas não transforma seus nomes em capacidades gerais.
-- O `ToolValidator` valida definições e parâmetros; os filtros textuais são heurísticos e não executam isolamento de código. O gate de permissão no caminho de execução permanece uma fronteira separada.
+- O `ToolValidator` valida definições e parâmetros; os filtros textuais são heurísticos e não executam isolamento de código. `RealToolUse` vincula o grant legado ao par exato ferramenta/`permission_level` e revalida antes do executor built-in e da entrega de cache; identidade do principal, emissão de grant delegado e autorização no sink externo permanecem fora dessa fronteira.
 - A recuperação por objetivos calcula relevância sobre candidatos e objetivos já fornecidos; não mede qualidade de recuperação no mundo real.
 - O SQLite fornece persistência local para Vita e episódios; concorrência e durabilidade são responsabilidades do consumidor.
 - Backends opcionais são injetados por protocolos pequenos e devem manter estado de disponibilidade explícito.
