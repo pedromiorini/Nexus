@@ -4,7 +4,7 @@
 commit: HEAD
 ci_run: CURRENT_RUN
 tests: CURRENT_TESTS
-bandit_low: 139
+bandit_low: 140
 -->
 
 ## Extração do mecanismo de introspecção — validação local 2026-12-17

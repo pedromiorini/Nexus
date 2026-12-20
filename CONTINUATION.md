@@ -4,8 +4,16 @@
 commit: HEAD
 ci_run: CURRENT_RUN
 tests: CURRENT_TESTS
-bandit_low: 139
+bandit_low: 140
 -->
+
+## Correção local — triagem Bandit gerada desatualizada — 2026-12-20
+
+- **Base e CI:** worktree `/workspace/Nexus-audit-fixes-20261219`, branch `fix/audit-findings-20261219`, `HEAD` `78fb4ba6858c72434e5c84e2f1b1fc1a58c78e75`, base `origin/main` `7e0b7e6ecc686cd09456a3a2d87051f14bd81d0c`. Run `50584057575` usa o mesmo HEAD; a PR #281 segue aberta como draft.
+- **Causa reproduzida:** o step `Generate security triage and audits` falhou em `security_triage.py --check`: `SECURITY_TRIAGE.md` listava 139 achados LOW, mas o Bandit 1.9.4 encontrou 140. O novo B110 LOW está em `core/constitutional_brain.py:15674`, escopo `CompleteNexusBrain.think`: o `except Exception: pass` impede que falha ao registrar `THINK_BLOCKED` transforme recusa de orçamento em permissão. A classificação existente é `silent_exception_review`; o comportamento é coberto por `test_think_denied_budget_logs_once_and_logging_failure_stays_fail_closed`.
+- **Correção local:** regenerei `SECURITY_TRIAGE.md`, que agora inclui o B110 e totaliza 140 LOW; sincronizei `bandit_low: 140` em `CONTINUATION.md`, `NEXUS_EVIDENCE.md`, `NEXUS_KNOWLEDGE.md` e `SECURITY_TRIAGE.md`. Nenhum código de produção foi alterado.
+- **Verificações:** Python 3.12.3 local (Python 3.11 do gate não está instalado). `bandit -r core vita tools -f json -o /tmp/nexus-bandit-pr281-20261220.json` gerou JSON com 140 LOW e retornou 1 pelos achados; conforme o workflow, a saída é aceita quando o JSON existe. `security_triage.py ... SECURITY_TRIAGE.md --check`, `embedded_assert_audit.py`, `implementation_gap_audit.py` e a política de severidade (0 MEDIUM/HIGH) passaram. Contratos focados de triagem/estado e a regressão de recusa passaram 26/26; `git diff --check` passou. A auditoria dos marcadores passou com manifesto temporário de consistência usando os 140 LOW; não é um manifesto completo dos gates.
+- **Limites/estado:** não houve novo run hospedado para as alterações locais. Sem stage, commit ou push; a PR permaneceu draft.
 
 ## Correção local — bloqueios contrafactuais e reserva de `think()` — 2026-12-19
 
