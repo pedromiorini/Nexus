@@ -874,6 +874,13 @@ from core.tool_validator import (  # noqa: E402,F401 (strangler: extraído, reex
     ToolDefinition as ToolDefinition,
     ToolValidator as ToolValidator,
 )
+from core.authorization_policy import (
+    Capability,
+    Effect,
+    EffectSequenceResult,
+    delegation_scope_is_subset,
+    run_effect_sequence,
+)
 
 
 @dataclass
@@ -1057,8 +1064,11 @@ class RealToolUse:
         self.successful_executions = 0
         self.failed_executions = 0
         self.cached_executions = 0
-        # Grants explícitos por nome de ferramenta. Vazio = fail-closed.
+        # Grants legados por ferramenta, ligados ao nível exato no momento do grant.
+        # O lock mantém o índice de compatibilidade e o escopo sincronizados.
+        self._permission_lock = threading.RLock()
         self._permission_grants: Set[str] = set()
+        self._permission_grant_scopes: Dict[str, frozenset[Capability]] = {}
 
         print("🔧 POST 16 - RealToolUse initialized (Safe external action capability)")
 
@@ -1472,18 +1482,112 @@ class RealToolUse:
     def grant_permission(self, tool_name: str) -> None:
         """Concede execução a uma ferramenta já registrada. Não cria a ferramenta."""
         if (
-            not isinstance(tool_name, str)
+            type(tool_name) is not str
             or tool_name == ""
-            or self.registry.get_tool(tool_name) is None
         ):
             raise ValueError("permission grant rejected")
-        self._permission_grants.add(tool_name)
+        tool = self.registry.get_tool(tool_name)
+        if tool is None:
+            raise ValueError("permission grant rejected")
+        policy_valid, _ = _validate_permission_policy(
+            self.log,
+            tool,
+            self.registry.validator._permission_required,
+            tool_name,
+        )
+        if not policy_valid:
+            raise ValueError("permission grant rejected")
+        scope = frozenset(
+            {Capability(resource=tool_name, operation=tool.permission_level)}
+        )
+        with self._permission_lock:
+            self._permission_grants.add(tool_name)
+            self._permission_grant_scopes[tool_name] = scope
 
     def revoke_permission(self, tool_name: str) -> None:
         """Remove o grant. Nome nunca concedido não é erro."""
-        if not isinstance(tool_name, str) or tool_name == "":
+        if type(tool_name) is not str or tool_name == "":
             raise ValueError("permission revoke rejected")
-        self._permission_grants.discard(tool_name)
+        with self._permission_lock:
+            self._permission_grants.discard(tool_name)
+            self._permission_grant_scopes.pop(tool_name, None)
+
+    def _permission_grant_allows_effect(
+        self,
+        tool_name: str,
+        capability: Capability,
+    ) -> bool:
+        with self._permission_lock:
+            if tool_name not in self._permission_grants:
+                return False
+            parent_scope = self._permission_grant_scopes.get(tool_name)
+        if parent_scope is None:
+            return False
+        return delegation_scope_is_subset(parent_scope, frozenset({capability}))
+
+    def _run_authorized_effect(
+        self,
+        tool_name: str,
+        capability: Capability,
+        permission_required: bool,
+        payload: Any,
+        apply: Any,
+    ) -> Tuple[EffectSequenceResult, Any]:
+        """Run one effect while serializing its start with local revocation."""
+        applied_values = []
+        permission_lock_held = False
+
+        def authorize(grant_id: str, effect_capability: Capability) -> bool:
+            nonlocal permission_lock_held
+            if grant_id != tool_name or effect_capability != capability:
+                return False
+            if not permission_required:
+                return True
+            # The current built-ins are synchronous and local. Keep the lock
+            # through apply_authorized so another thread cannot revoke in the
+            # check-to-callback handoff; remote sinks need their own atomic gate.
+            self._permission_lock.acquire()
+            permission_lock_held = True
+            try:
+                allowed = self._permission_grant_allows_effect(
+                    tool_name,
+                    effect_capability,
+                )
+            except BaseException:
+                self._permission_lock.release()
+                permission_lock_held = False
+                raise
+            if not allowed:
+                self._permission_lock.release()
+                permission_lock_held = False
+            return allowed
+
+        def apply_authorized(effect):
+            nonlocal permission_lock_held
+            try:
+                applied_values.append(apply(effect.payload))
+            finally:
+                if permission_lock_held:
+                    self._permission_lock.release()
+                    permission_lock_held = False
+
+        try:
+            sequence_result = run_effect_sequence(
+                tool_name,
+                (Effect(capability=capability, payload=payload),),
+                authorize,
+                apply_authorized,
+            )
+        finally:
+            if permission_lock_held:
+                self._permission_lock.release()
+                permission_lock_held = False
+        applied_value = (
+            applied_values[0]
+            if sequence_result.complete and applied_values
+            else None
+        )
+        return sequence_result, applied_value
 
     def execute_tool(self, tool_name: str, params: Dict[str, Any]) -> ToolExecutionResult:
         """
@@ -1509,15 +1613,45 @@ class RealToolUse:
                 result=None,
                 error=f"Tool '{tool_name}' not found"
             )
-        policy_valid, requires_permission = _validate_permission_policy(self.log, tool, self.registry.validator._permission_required, tool_name)
-        # Gate: snapshot + grant autorizam esta chamada; mudanças posteriores valem na próxima, sem cancelamento.
+        policy_valid, requires_permission = _validate_permission_policy(
+            self.log,
+            tool,
+            self.registry.validator._permission_required,
+            tool_name,
+        )
+        permission_required_for_call = (
+            requires_permission is True
+            or tool_name in self.registry.validator._permission_required
+        )
+        required_capability = (
+            Capability(resource=tool_name, operation=tool.permission_level)
+            if policy_valid
+            else None
+        )
+        # A chamada usa o snapshot validado; o grant, porém, é consultado de
+        # novo junto ao sink, para observar revogações após este ponto.
         if not policy_valid or (
-            (requires_permission or tool_name in self.registry.validator._permission_required)
-            and tool_name not in self._permission_grants
+            permission_required_for_call
+            and not self._permission_grant_allows_effect(
+                tool_name,
+                required_capability,
+            )
         ):
             self.failed_executions += 1
-            error = "Tool permission policy validation failed" if not policy_valid else "permission denied: no active grant"
-            self.log.log_event("TOOL_PERMISSION_DENIED", {"tool": tool_name, "reason": "no_active_grant"})
+            error = (
+                "Tool permission policy validation failed"
+                if not policy_valid
+                else "permission denied: no active grant or grant scope mismatch"
+            )
+            reason = (
+                "invalid_permission_policy"
+                if not policy_valid
+                else "no_active_grant_or_scope_mismatch"
+            )
+            self.log.log_event("TOOL_PERMISSION_DENIED", {
+                "tool": tool_name,
+                "reason": reason,
+            })
             return ToolExecutionResult(
                 tool_name=tool_name,
                 success=False,
@@ -1606,12 +1740,44 @@ class RealToolUse:
                                 "cache_bypassed": True,
                             })
                         else:
-                            self.result_cache.pop(cache_key)
-                            self.result_cache[cache_key] = cached_result
-                            self.cached_executions += 1
-                            self.successful_executions += 1
-                            cached_copy.cached = True
-                            return cached_copy
+                            def apply_cached_result(value):
+                                self.result_cache.pop(cache_key)
+                                self.result_cache[cache_key] = cached_result
+                                self.cached_executions += 1
+                                self.successful_executions += 1
+                                value.cached = True
+                                return value
+
+                            # Keep an outer lock through return evaluation; the
+                            # runner's inner lock ends with its cache callback.
+                            with self._permission_lock:
+                                cache_sequence, authorized_cached_copy = (
+                                    self._run_authorized_effect(
+                                        tool_name,
+                                        required_capability,
+                                        permission_required_for_call,
+                                        cached_copy,
+                                        apply_cached_result,
+                                    )
+                                )
+                                if not cache_sequence.complete:
+                                    self.failed_executions += 1
+                                    error = (
+                                        "permission denied: no active grant or grant scope mismatch"
+                                    )
+                                    self.log.log_event("TOOL_PERMISSION_DENIED", {
+                                        "tool": tool_name,
+                                        "reason": "grant_revoked_before_cached_effect",
+                                        "effect_index": cache_sequence.blocked_index,
+                                    })
+                                    return ToolExecutionResult(
+                                        tool_name=tool_name,
+                                        success=False,
+                                        result=None,
+                                        error=error,
+                                        execution_time=time.time() - start_time,
+                                    )
+                                return authorized_cached_copy
                     else:
                         self._remove_cached_result(cache_key)
         # 4. Executar ferramenta
@@ -1640,20 +1806,44 @@ class RealToolUse:
                 })
                 return execution_result
 
-            executor_started = time.monotonic()
-            try:
-                result = executors[tool_name](execution_params)
-            finally:
-                executor_duration = time.monotonic() - executor_started
-                if executor_duration > timeout_seconds:
-                    # Diagnóstico, não interrupção; abrange retorno e exceção.
-                    self.log.log_event("TOOL_EXECUTION_OVERRUN", {
-                        "tool": tool_name,
-                        "timeout_seconds": timeout_seconds,
-                        "executor_duration_seconds": executor_duration,
-                        "execution_completed": True,
-                        "cancelled": False,
-                    })
+            def apply_executor(effect_payload):
+                executor_started = time.monotonic()
+                try:
+                    return executors[tool_name](effect_payload)
+                finally:
+                    executor_duration = time.monotonic() - executor_started
+                    if executor_duration > timeout_seconds:
+                        # Diagnóstico, não interrupção; abrange retorno e exceção.
+                        self.log.log_event("TOOL_EXECUTION_OVERRUN", {
+                            "tool": tool_name,
+                            "timeout_seconds": timeout_seconds,
+                            "executor_duration_seconds": executor_duration,
+                            "execution_completed": True,
+                            "cancelled": False,
+                        })
+
+            effect_sequence, result = self._run_authorized_effect(
+                tool_name,
+                required_capability,
+                permission_required_for_call,
+                execution_params,
+                apply_executor,
+            )
+            if not effect_sequence.complete:
+                self.failed_executions += 1
+                error = "permission denied: no active grant or grant scope mismatch"
+                self.log.log_event("TOOL_PERMISSION_DENIED", {
+                    "tool": tool_name,
+                    "reason": "grant_revoked_before_effect",
+                    "effect_index": effect_sequence.blocked_index,
+                })
+                return ToolExecutionResult(
+                    tool_name=tool_name,
+                    success=False,
+                    result=None,
+                    error=error,
+                    execution_time=time.time() - start_time,
+                )
             execution_time = time.time() - start_time
 
             execution_result = ToolExecutionResult(
