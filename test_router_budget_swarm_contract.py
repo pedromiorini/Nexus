@@ -383,7 +383,14 @@ class BS10Rule(unittest.TestCase):
         budget = self._result(ModuleType.BUDGET, data={"allowed": True})
         self.assertIsNone(router._blocking_decision([], False))
         self.assertIsNone(router._blocking_decision([budget], True))
-        self.assertEqual(router._blocking_decision([], False, complete=True)["error"], "BUDGET_CHECK_FAILED")
+        self.assertEqual(
+            router._blocking_decision([], False, complete=True),
+            {
+                "error": "BUDGET_CHECK_FAILED",
+                "module": ModuleType.BUDGET,
+                "reason": "budget check was not executed",
+            },
+        )
         self.assertEqual(router._blocking_decision([budget], True, complete=True)["error"], "MANDATORY_MODULE_FAILED")
         self.assertIsNone(router._blocking_decision([budget], False, complete=True))
         swarm = self._result(ModuleType.SWARM, data=NS())

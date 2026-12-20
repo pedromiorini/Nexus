@@ -33,8 +33,8 @@ from tools import cognitivo_mutation as cm  # noqa: E402
 from tools.targeted_mutation import COPY_IGNORE  # noqa: E402
 
 # Pins após reancorar o mutante stale de claims e adicionar regressões de budget, what-if e MCTS.
-IDENTITY_SHA256 = "dfa5977b5d5629d21112815c8f025ec8bd3675d6301cd10b003b366c62f5baae"
-REPLACEMENT_SHA256_EXCEPT_KWARGS = "a57f60f6c2fa5bbfa8683c35bc179ee3228dae1af70b91164e1cc167d88fd609"
+IDENTITY_SHA256 = "20248b3e2efef53bbf014069b2513a196255ac40c9154078b2cdb5cebb30e6d8"
+REPLACEMENT_SHA256_EXCEPT_KWARGS = "38f2a86bdd12d3c841dade283b8394846889faca59e10946608ae2ca3ac14982"
 # Hashes-base dos contratos alterados por regressões autorizadas nesta auditoria, inclusive extensões N9 documentadas.
 PINNED_N9 = {
     "test_cognitivo_mutation_parallel_contract.py":
@@ -71,6 +71,10 @@ PINNED_N9 = {
         "7d2450fc3a7b266ecc335c5dc0b4899c0a04f41eb69a3f44d94807a6675c3720",
     "test_mcts_compare_veto_contract.py":
         "59da9a5b334239be510276aae8c39236770512219a57562d5d7724633d90e026",
+    "test_mcts_expected_reward_contract.py":
+        "038d8cf15df183cc786871d318c73113483a8df1fe5881eb34644de0a6b0590b",
+    "test_mcts_world_effects_contract.py":
+        "196eb28bf8ad0d321112b2f845b25dedd420c2c217cbfa1e26ef26671bb4d982",
     "test_router_decision_cycle_bridge_contract.py":
         "3f0943afdc640b7d267f17b3aaa76d33ac4da0a5402721f6220277e72cc53533",
     "test_router_decision_cycle_bridge_red_contract.py":

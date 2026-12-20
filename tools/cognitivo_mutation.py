@@ -36,7 +36,7 @@ PC_EXTRACTION = ("test_predictive_coding_extraction_contract.py",)
 PC_LEVEL = ("test_predictive_level_weight_contract.py",)
 MCTS = "core/cognitivo/mcts_planner.py"
 MCTS_INPUT = ("test_mcts_planner_input_contract.py", "test_mcts_planner_extraction_contract.py",
-              "test_mcts_available_actions_contract.py")
+              "test_mcts_available_actions_contract.py", "test_mcts_non_str_veto_candidate_contract.py")
 MCTS_TESTS = ("test_mcts_planner_extraction_contract.py", "test_mcts_action_contract.py")
 _GUARD = '"""Buscar episódios"""\n        if isinstance(limit, bool) or not isinstance(limit, int):\n            raise TypeError("limit must be an integer")'
 
@@ -152,8 +152,8 @@ MUTATIONS = [
              'if False:\n            raise TypeError("available_actions must be an iterable of action names, not text")',
              tests=MCTS_INPUT),
     Mutation("mcts_filters_non_string_actions", MCTS,
-             "allowed = [action for action in action_iterator if isinstance(action, str)]",
-             "allowed = list(action_iterator)", tests=MCTS_INPUT),
+             "            if not isinstance(action, str):\n                continue\n",
+             "            if False:\n                continue\n", tests=MCTS_INPUT),
     Mutation("mcts_reports_non_iterable_actions", MCTS,
              'raise TypeError("available_actions must be iterable") from exc',
              "raise", tests=MCTS_INPUT),
@@ -2032,7 +2032,7 @@ MUTATIONS = [
              '        return DEFAULT_VETOES', tests=SCM_CF_TESTS),
     Mutation('scm_cf_default_vetoes_not_frozen', SCM_CF,
              '_FROZEN_DEFAULT_VETOES: Mapping = MappingProxyType(dict(DEFAULT_VETOES))',
-             '_FROZEN_DEFAULT_VETOES: Mapping = DEFAULT_VETOES', tests=SCM_CF_TESTS),
+             '_FROZEN_DEFAULT_VETOES: Mapping = dict(DEFAULT_VETOES)', tests=SCM_CF_TESTS),
     Mutation('scm_cf_vetoes_not_frozen_copy', SCM_CF,
              '    return MappingProxyType(frozen)',
              '    return vetoes', tests=SCM_CF_TESTS),

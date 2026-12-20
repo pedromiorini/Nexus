@@ -12,9 +12,9 @@
       },
       {
         "path": "core/cognitive_budget.py",
-        "lines": 53,
-        "classes": 2,
-        "functions": 5
+        "lines": 140,
+        "classes": 3,
+        "functions": 12
       },
       {
         "path": "core/cognitive_empathizer.py",
@@ -30,7 +30,7 @@
       },
       {
         "path": "core/cognitivo/action_effects.py",
-        "lines": 106,
+        "lines": 109,
         "classes": 0,
         "functions": 4
       },
@@ -66,13 +66,13 @@
       },
       {
         "path": "core/cognitivo/counterfactual.py",
-        "lines": 621,
+        "lines": 664,
         "classes": 4,
-        "functions": 28
+        "functions": 31
       },
       {
         "path": "core/cognitivo/decision_cycle.py",
-        "lines": 320,
+        "lines": 325,
         "classes": 4,
         "functions": 12
       },
@@ -108,9 +108,9 @@
       },
       {
         "path": "core/cognitivo/mcts_planner.py",
-        "lines": 650,
+        "lines": 667,
         "classes": 3,
-        "functions": 27
+        "functions": 29
       },
       {
         "path": "core/cognitivo/mental_simulation.py",
@@ -239,9 +239,9 @@
         "functions": 6
       }
     ],
-    "core_lines": 18533,
+    "core_lines": 18685,
     "classes": 150,
-    "functions": 528,
+    "functions": 531,
     "pass_only_functions": [],
     "constant_return_functions": [
       {

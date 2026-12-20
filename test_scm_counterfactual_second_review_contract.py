@@ -131,6 +131,14 @@ class FrozenDefaultTests(unittest.TestCase):
         self.assertEqual(after["vetoed"], before["vetoed"])
         self.assertEqual(_engine().rank_counterfactuals(OBS, ["MONITOR"], ALT)["vetoed"], before["vetoed"])
 
+    def test_h1k_default_snapshot_is_immutable(self):
+        from core.cognitivo.scm_counterfactual import _freeze_vetoes
+
+        snapshot = _freeze_vetoes(None)
+        with self.assertRaises(TypeError):
+            snapshot["SHUTDOWN_SERVICE"] = "desativado"
+        self.assertEqual(dict(snapshot), self.expected)
+
     def test_h1i_adding_to_the_default_mapping_does_not_add_vetoes(self):
         with self.assertRaises(TypeError):
             DEFAULT_VETOES["MONITOR"] = "intruso"
