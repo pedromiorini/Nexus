@@ -118,7 +118,7 @@ EXISTING_TEST_SHA256 = {
     "test_router_review_addendum_contract.py": "edf87ec09bf44d5312086a8d8882967a31c1175f303264321b7feed140708cc2",
     "test_scm_counterfactual_contract.py": "383978b45445145a00a33204ccdf05e86c956b09cad878b102e3695bee8fd099",
     "test_scm_counterfactual_review_contract.py": "878dd1a9252e6d9d77c6093f67bd95a35121000e9ec865c94ace2f80853ac0ee",
-    "test_scm_counterfactual_second_review_contract.py": "37a19f20a287a3cf6aa9ab1f086d809d3cd5027fe24b881074510a78e7ccd0bd",
+    "test_scm_counterfactual_second_review_contract.py": "e6879a0819209c09ef41727875f98875f01540a82f418114ef8011219ad59f91",
     "test_scm_exact_str_contract.py": "08a58a62dd309cd56e9d500ee5f35ca5b82b6c7f7e1162a76e976b307e8561b8",
     "test_scm_intervention_contract.py": "8e9be97c0a4f1a7ae7a4bb875573249b70b679fbc104b431c95bf2eabd20e943",
     "test_scm_outside_table_contract.py": "35a9c67e95ab1bcebd62a726647b959639b5567f63ba6d37a4693cc8716df52c",

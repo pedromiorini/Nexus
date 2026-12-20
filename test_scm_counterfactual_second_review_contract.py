@@ -151,6 +151,12 @@ class FrozenDefaultTests(unittest.TestCase):
         reasons = {v["action"]: v["reason"] for item in out["ranking"] for v in item["vetoed"]}
         self.assertEqual(reasons, {"SHUTDOWN_SERVICE": self.expected["SHUTDOWN_SERVICE"]})
 
+    def test_h1l_rebinding_default_name_does_not_replace_the_import_snapshot(self):
+        expected = _rank()
+        with mock.patch.object(scm(), "DEFAULT_VETOES", {"MONITOR": "alterado"}):
+            actual = _rank()
+        self.assertEqual(actual, expected)
+
 
 class AliasLimitationTests(unittest.TestCase):
     """H2: o veto é por nome exato, não por efeito (limitação conhecida, fixada aqui)."""

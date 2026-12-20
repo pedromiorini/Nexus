@@ -32,9 +32,9 @@ from test_cognitivo_mutation_parallel_contract import Project, synthetic_catalog
 from tools import cognitivo_mutation as cm  # noqa: E402
 from tools.targeted_mutation import COPY_IGNORE  # noqa: E402
 
-# Pins após reancorar o mutante stale de claims e adicionar regressões de budget, what-if e MCTS.
-IDENTITY_SHA256 = "20248b3e2efef53bbf014069b2513a196255ac40c9154078b2cdb5cebb30e6d8"
-REPLACEMENT_SHA256_EXCEPT_KWARGS = "38f2a86bdd12d3c841dade283b8394846889faca59e10946608ae2ca3ac14982"
+# Pins após reancorar três mutantes MCTS para os pontos atuais de veto/cache.
+IDENTITY_SHA256 = "2b6de9fbbfaf93ae85dd16b8110ab53976a9fbcf4ee6da54dcab338e60c32a86"
+REPLACEMENT_SHA256_EXCEPT_KWARGS = "d735b85be7d23d95e9108081629fd7838a9255ee389d0e40d23711c912a2992a"
 # Hashes-base dos contratos alterados por regressões autorizadas nesta auditoria, inclusive extensões N9 documentadas.
 PINNED_N9 = {
     "test_cognitivo_mutation_parallel_contract.py":

@@ -2,6 +2,7 @@
 import unittest
 from unittest import mock
 
+from core.cognitivo import mcts_planner
 from core.cognitivo.mcts_planner import RealMCTSPlanner
 
 
@@ -96,6 +97,49 @@ class _DynamicNonTextPlanner(RealMCTSPlanner):
 
 
 class MCTSAvailableActionsVetoRegressionTests(unittest.TestCase):
+    def test_exact_action_veto_lookups_are_cached_within_one_plan(self):
+        planner = RealMCTSPlanner(max_depth=3)
+        with mock.patch.object(mcts_planner, "veto_lookup", wraps=mcts_planner.veto_lookup) as lookup:
+            planner.plan("secure the system", max_iterations=5)
+
+        self.assertEqual(lookup.call_count, len(planner._action_effects))
+        self.assertIsNone(planner._active_vetoes)
+        self.assertIsNone(planner._active_veto_canon)
+        self.assertIsNone(planner._active_veto_lookup_cache)
+
+    def test_veto_mapping_changed_while_iterating_input_applies_to_next_plan(self):
+        planner = RealMCTSPlanner(max_depth=1)
+
+        class MutatingActions:
+            def __iter__(self):
+                planner.vetoes["APPLY_PATCH"] = "pausa humana"
+                return iter(["APPLY_PATCH"])
+
+        first = planner.plan("secure the system", available_actions=MutatingActions(), max_iterations=1)
+        self.assertEqual(first.best_action_sequence, ["APPLY_PATCH"])
+        self.assertEqual(first.vetoed_actions, [])
+        second = planner.plan("secure the system", available_actions=["APPLY_PATCH"], max_iterations=1)
+
+        self.assertEqual(second.best_action_sequence, [])
+        self.assertEqual(second.vetoed_actions, [{"action": "APPLY_PATCH", "reason": "pausa humana"}])
+
+    def test_veto_mapping_changed_by_initial_state_callback_applies_to_next_plan(self):
+        planner = RealMCTSPlanner(max_depth=1)
+
+        def mutate_vetoes(goal):
+            planner.vetoes["APPLY_PATCH"] = "pausa humana"
+            return {"steps_taken": []}
+
+        with mock.patch.object(planner, "_get_initial_state", side_effect=mutate_vetoes), mock.patch.object(
+                planner, "_get_available_actions", return_value=["APPLY_PATCH"]):
+            first = planner.plan("secure the system", max_iterations=1)
+            self.assertEqual(first.best_action_sequence, ["APPLY_PATCH"])
+            self.assertEqual(first.vetoed_actions, [])
+            second = planner.plan("secure the system", max_iterations=1)
+
+        self.assertEqual(second.best_action_sequence, [])
+        self.assertEqual(second.vetoed_actions, [{"action": "APPLY_PATCH", "reason": "pausa humana"}])
+
     def test_default_veto_does_not_replace_planners_candidate_source(self):
         result = _ConstrainedPlanner().plan("synthetic", max_iterations=1)
         self.assertEqual(result.best_action_sequence, ["ONLY_ALLOWED"])

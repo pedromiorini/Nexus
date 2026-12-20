@@ -408,12 +408,23 @@ class RealMCTSPlanner:
     def _filter_vetoed_actions(self, candidates: List[str]) -> List[str]:
         """Filtrar uma consulta de ações e acumular vetos observados neste plano."""
         vetoed = getattr(self, "_active_vetoed_actions", None)
-        veto_canon = veto_index(self.vetoes)
+        vetoes = getattr(self, "_active_vetoes", None)
+        if vetoes is None:
+            vetoes = self.vetoes
+        veto_canon = getattr(self, "_active_veto_canon", None)
+        lookup_cache = getattr(self, "_active_veto_lookup_cache", None)
         allowed = []
         for action in candidates:
             if not isinstance(action, str):
                 continue
-            hit, reason = veto_lookup(action, self.vetoes, veto_canon)
+            if type(action) is str and lookup_cache is not None:
+                cached = lookup_cache.get(action)
+                if cached is None:
+                    cached = veto_lookup(action, vetoes, veto_canon)
+                    lookup_cache[action] = cached
+                hit, reason = cached
+            else:
+                hit, reason = veto_lookup(action, vetoes, veto_canon)
             if not hit:
                 allowed.append(action)
                 continue
@@ -550,6 +561,9 @@ class RealMCTSPlanner:
             raise ValueError("max_iterations must be non-negative")
         if isinstance(available_actions, (str, bytes, bytearray)):
             raise TypeError("available_actions must be an iterable of action names, not text")
+        # Snapshot before iterating caller input or invoking overridable state/action callbacks.
+        plan_vetoes = dict(self.vetoes)
+        plan_veto_canon = veto_index(plan_vetoes)
         if available_actions is None:
             allowed = None
         else:
@@ -570,6 +584,10 @@ class RealMCTSPlanner:
         explicit_actions = allowed is not None
         candidates = allowed if explicit_actions else self._get_available_actions(initial_state, 0)
         vetoed: List[Dict[str, str]] = []
+        # A plan uses one stable veto snapshot; changes between calls take effect on the next plan.
+        self._active_vetoes = plan_vetoes
+        self._active_veto_canon = plan_veto_canon
+        self._active_veto_lookup_cache: Dict[str, Tuple[bool, Any]] = {}
         self._active_vetoed_actions = vetoed
         try:
             filtered_candidates = self._filter_vetoed_actions(candidates)
@@ -581,6 +599,9 @@ class RealMCTSPlanner:
             return self._run_plan(goal, initial_state, allowed, max_iterations, start_time, vetoed)
         finally:
             self._active_vetoed_actions = None
+            self._active_vetoes = None
+            self._active_veto_canon = None
+            self._active_veto_lookup_cache = None
             self._plan_actions = None
             self._plan_effects = {}
             self._best_found = None
