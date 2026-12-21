@@ -11,8 +11,8 @@ from tools import targeted_mutation as tm
 
 ROOT = Path(__file__).resolve().parent
 LEGACY_COUNT = 94
-# Recalculated for the combined ToolValidator and hierarchical-memory retargets.
-LEGACY_IDENTITY_SHA256 = "8aa397edae72bdb6d0a4e2c685d0e538b3ee96a4e38ef15a65d43dd432ed4f54"
+# Includes the tool_cache_executor_uses_snapshot retarget and earlier retargets.
+LEGACY_IDENTITY_SHA256 = "3f902972809493a5bf2e4dc6232704ca96d406ba20633debcf60153d814f473f"
 GUARDS = {
     "queue_export_snapshot_flag_exact_bool": ("core/deferred_task_queue.py", "test_deferred_snapshot_flag_contract.py"),
     "queue_restore_snapshot_flag_exact_bool": ("core/deferred_task_queue.py", "test_deferred_snapshot_flag_contract.py"),

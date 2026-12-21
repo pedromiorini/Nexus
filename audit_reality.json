@@ -239,9 +239,9 @@
         "functions": 6
       }
     ],
-    "core_lines": 18685,
+    "core_lines": 18875,
     "classes": 150,
-    "functions": 531,
+    "functions": 537,
     "pass_only_functions": [],
     "constant_return_functions": [
       {

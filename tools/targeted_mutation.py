@@ -363,8 +363,8 @@ MUTATIONS = [
     Mutation(
         "tool_cache_executor_uses_snapshot",
         "core/constitutional_brain.py",
-        "result = executors[tool_name](execution_params)",
-        "result = executors[tool_name](params)",
+        "return executors[tool_name](effect_payload)",
+        "return executors[tool_name](params)",
         tests=TOOL_CACHE_SNAPSHOT,
     ),
     Mutation(
