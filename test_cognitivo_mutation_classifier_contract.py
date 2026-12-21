@@ -83,6 +83,8 @@ PINNED_N9 = {
         "636e1d6fed271bdae4f384c0278dbdec8a63b64137ae99ac184f3df11c205989",
     "test_scm_review_addendum_contract.py":
         "82ff96b1dff9e7e087b0c5cdbf0328adcb3afbca6f8a1dd8b16448ff557ddf8e",
+    "test_state_stray_marker_contract.py":
+        "da70f0584fb5c1761a80bcffdda1fdf33dba5ae490d54c23da643944cfab04d6",
     "test_veto_key_precedence_contract.py":
         "00a8b095ce63b389ff17edfabf3fe155d21b54278ffbad1b2ac68c26b7374aba",
     "test_veto_key_retired_mutants_contract.py":

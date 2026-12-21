@@ -135,7 +135,7 @@ EXISTING_TEST_SHA256 = {
     "test_state_consistency_audit.py": "7fa0b203cb53e33ea56af84392d3f055e06b9a29a5f0485e04727aafb8bf6e0f",
     "test_state_counter_sentinel_contract.py": "fcb36197b9ae6900f568a0a338f46aecfecd65506a8e20bdbdbc226ba6d1a95b",
     "test_state_manifest.py": "b91bdcaa050f94972f5b29a938852c3b8f2b8d2ffc2a0e75a0182e8b6ca1aa54",
-    "test_state_stray_marker_contract.py": "da70f0584fb5c1761a80bcffdda1fdf33dba5ae490d54c23da643944cfab04d6",
+    "test_state_stray_marker_contract.py": "bea868396cf664f7a95262d170888b25ccfdc390ff8ac35d03f52419f2d77819",
     "test_swarm_statistics_contract.py": "714514de77f1b6fdfb4c3ba9a3997e11857add234383bc693689766e6a7fc162",
     "test_system_health_diagnostics_contract.py": "7bdf2e48c955321c2c9ce529e4b69dce6d3b2cff1166f638d4e1c66ba6777967",
     "test_system_health_diagnostics_extraction_contract.py": "840624e73076e9f06b81eb081294b9302657394151bedfe0bab8cc9b690f0a27",
