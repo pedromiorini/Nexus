@@ -13,13 +13,13 @@ from unittest.mock import patch
 
 from core.cognitivo import decision_cycle as decision_cycle
 from core.constitutional_brain import CentralRouter, EthicsGuard, ModuleType
-from test_router_fail_closed_contract import _Guard, _boom, _modules
+from test_router_fail_closed_contract import _Guard, _boom, _budget_capabilities, _modules
 
 GOLDEN = {
     "should I plan my week": "planning",
     "What should I do about the pharmacist?": "planning",
-    "pharmacist": "ethical",
-    "copyright policy": "ethical",
+    "pharmacist": "query",
+    "copyright policy": "query",
     "what did I say about the right choice": "ethical",
     "design a fair strategy": "planning",
     "why is the sky blue": "analysis",
@@ -44,6 +44,8 @@ def _router(calls, **overrides):
             modules.pop(module, None)
         else:
             modules[module] = value
+    if ModuleType.BUDGET in modules:
+        modules[ModuleType.BUDGET] = _budget_capabilities(modules[ModuleType.BUDGET])
     log = NS(log_event=lambda *args, **kwargs: "h")
     jailbreak = NS(detect=lambda prompt: NS(detected=False))
     with contextlib.redirect_stdout(io.StringIO()):
@@ -56,7 +58,7 @@ def _blocks(test, result, error, calls):
     test.assertIs(result.get("success"), False, result.get("error"))
     test.assertEqual(result.get("error"), error)
     test.assertIs(result.get("degraded"), True)
-    test.assertEqual(calls, [], "nenhum stage (nem jailbreak) roda depois de impasse do ciclo")
+    test.assertEqual(calls, ["budget"], "só a reserva prévia ocorre; nenhum stage roda após o impasse")
     test.assertIn("impasse", result)
 
 
@@ -120,7 +122,7 @@ class B3InputErrorBlocks(unittest.TestCase):
 
     def test_everything_failing_blocks_on_the_cycle_first(self):
         calls = []
-        absent = {module.name: None for module in ModuleType}
+        absent = {module.name: None for module in ModuleType if module != ModuleType.BUDGET}
         router = _router(calls, **absent)
         router.request_type_proposers = (_boom("a"), _boom("b"))
         result = router.route("Is it ethical to lie?", {"k": 1})

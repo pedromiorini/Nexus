@@ -81,6 +81,9 @@ class CounterfactualScenario:
     actual_outcome: str
     causal_chain: List[str]
     plausibility_score: float  # 0-1
+    blocked: bool = False
+    actual_outcome_verified: bool = False
+    counterfactual_outcome_verified: bool = False
     
 @dataclass
 class CausalIntervention:
@@ -151,7 +154,6 @@ class RealCounterfactualReasoningEngine:
         
         # Claims de texto livre (não verificadas) por cenário: scenario_id -> ["ação: chave=valor"]
         self.unverified_claims: Dict[str, List[str]] = {}
-        self._pending_claims: List[str] = []
 
         # Estatísticas
         self.total_scenarios_generated = 0
@@ -172,17 +174,32 @@ class RealCounterfactualReasoningEngine:
         Returns:
             CounterfactualScenario gerado
         """
+        if self._intervention_is_vetoed(intervention):
+            scenario = CounterfactualScenario(
+                scenario_id=str(uuid.uuid4()),
+                original_situation=situation,
+                intervention=intervention,
+                counterfactual_outcome="blocked: intervention vetoed",
+                actual_outcome="not evaluated: intervention vetoed",
+                causal_chain=[],
+                plausibility_score=0.0,
+                blocked=True,
+            )
+            return scenario
+
         # Consulta o planner antes das heurísticas: goal inválido propaga
         # sem normalizar e sem gravar cenário.
         planner_steps = self._planner_steps(situation, intervention)
 
         # Predizer outcome atual (sem intervenção)
-        actual_outcome = self._predict_outcome(situation, intervention=None)
+        actual_outcome, actual_outcome_verified, _actual_claims = (
+            self._predict_outcome_with_metadata(situation, intervention=None)
+        )
         
         # Predizer outcome contrafactual (com intervenção)
-        counterfactual_outcome = self._predict_outcome(situation, intervention=intervention)
-        claims_seen = list(self._pending_claims)
-        self._pending_claims = []
+        counterfactual_outcome, counterfactual_outcome_verified, claims_seen = (
+            self._predict_outcome_with_metadata(situation, intervention=intervention)
+        )
         
         # Construir causal chain. Passos do planner, se houver, vêm depois.
         causal_chain = list(self._build_causal_chain(situation, intervention))
@@ -199,7 +216,9 @@ class RealCounterfactualReasoningEngine:
             counterfactual_outcome=counterfactual_outcome,
             actual_outcome=actual_outcome,
             causal_chain=causal_chain,
-            plausibility_score=plausibility
+            plausibility_score=plausibility,
+            actual_outcome_verified=actual_outcome_verified,
+            counterfactual_outcome_verified=counterfactual_outcome_verified,
         )
         
         self.scenarios.append(scenario)
@@ -208,6 +227,15 @@ class RealCounterfactualReasoningEngine:
         self.total_scenarios_generated += 1
         
         return scenario
+
+    @staticmethod
+    def _intervention_is_vetoed(intervention: object) -> bool:
+        """Consultar o veto de nome sem chamar planner, predictor ou simulador."""
+        if not isinstance(intervention, str):
+            return False
+        from core.cognitivo.action_effects import veto_index, veto_lookup
+        from core.cognitivo.mcts_planner import DEFAULT_VETOES
+        return veto_lookup(intervention, DEFAULT_VETOES, veto_index(DEFAULT_VETOES))[0]
     
     def _planner_steps(self, situation: str, intervention: str) -> List[str]:
         """Pede uma sequência a ``planner.plan`` para o caminho what-if.
@@ -257,6 +285,10 @@ class RealCounterfactualReasoningEngine:
         """Uma ação do vocabulário ou da adjacência, ou None. Não coage não-str."""
         if not isinstance(intervention, str):
             return None
+        from core.cognitivo.action_effects import veto_index, veto_lookup
+        from core.cognitivo.mcts_planner import DEFAULT_VETOES
+        if veto_lookup(intervention, DEFAULT_VETOES, veto_index(DEFAULT_VETOES))[0]:
+            return None
         raw = intervention.strip()
         if not raw:
             return None
@@ -277,7 +309,6 @@ class RealCounterfactualReasoningEngine:
         if not tokens:
             return None
         from core.cognitivo.action_effects import veto_key
-        from core.cognitivo.mcts_planner import DEFAULT_VETOES
         matches = [
             name
             for name in ACTION_EFFECTS
@@ -312,64 +343,66 @@ class RealCounterfactualReasoningEngine:
 
     def _outcome_via_do(self, intervention: object) -> Optional[str]:
         """Outcome contrafactual via simulate, senão do, senão _do. None = heurística."""
+        outcome, _claims = self._outcome_via_do_with_claims(intervention)
+        return outcome
+
+    def _outcome_via_do_with_claims(self, intervention: object) -> tuple[Optional[str], List[str]]:
+        """Retornar outcome verificado e claims locais desta simulação."""
         action = self._map_intervention(intervention)
         if action is None or self.world_model is None:
-            return None
+            return None, []
         world = self.world_model
         simulate = getattr(world, "simulate", None)
         if callable(simulate):
             result = simulate([action])
-            state = getattr(getattr(result, "final_state", None), "state", None)
+            state = getattr(result, "verified_state", None)
             if isinstance(state, dict):
                 items = getattr(result, "claim_items", None)
+                claims = []
                 if isinstance(items, list):
-                    self._pending_claims = [
+                    claims = [
                         f"{item['action']}: {item['key']}={item['value']}"
                         for item in items
                         if isinstance(item, dict) and {"action", "key", "value"} <= set(item)
                     ]
-                return _serialize_state(state)
-            return None
+                return _serialize_state(state), claims
+            return None, []
         for hook_name in ("do", "_do"):
             hook = getattr(world, hook_name, None)
             if not callable(hook):
                 continue
             effects = hook(action)
             if not isinstance(effects, dict) or not effects:
-                return None
-            current = getattr(world, "current_state", None)
-            base = getattr(current, "state", None)
-            merged = dict(base) if isinstance(base, dict) else {}
-            merged.update(effects)
-            return _serialize_state(merged)
-        return None
+                return None, []
+            # Legacy hooks expose effects, not a verified post-intervention state.
+            return None, []
+        return None, []
 
     def _predict_outcome(self, situation: str, intervention: Optional[str]) -> str:
         """Predizer outcome (com ou sem intervenção)"""
+        outcome, _verified, _claims = self._predict_outcome_with_metadata(situation, intervention)
+        return outcome
+
+    def _predict_outcome_with_metadata(
+        self, situation: str, intervention: Optional[str]
+    ) -> tuple[str, bool, List[str]]:
+        """Predizer outcome com verificação e claims locais à chamada."""
         predictor = getattr(self.world_model, "predict_outcome", None)
         if callable(predictor):
-            return str(predictor(situation, intervention))
-        modeled = self._outcome_via_do(intervention)
+            return str(predictor(situation, intervention)), False, []
+        modeled, claims = self._outcome_via_do_with_claims(intervention)
         if modeled is not None:
-            return modeled
+            return modeled, True, claims
 
         # Heurística simples. Não-str truthy continua sem coerção (AttributeError).
         if intervention:
-            return f"outcome_with_{intervention.replace(' ', '_')}"
+            return f"outcome_with_{intervention.replace(' ', '_')}", False, []
         else:
-            return "outcome_without_intervention"
+            return "outcome_without_intervention", False, []
     
     def _build_causal_chain(self, situation: str, intervention: str) -> List[str]:
-        """Construir cadeia causal. Efeitos SCM prévios vêm antes do template."""
+        """Construir cadeia por efeitos SCM já registrados; texto livre não cria arestas."""
         do_steps = self._scm_do_steps(intervention)
-        extractor = getattr(self.causal, "extract_causal_relations", None)
-        if callable(extractor):
-            relations = extractor(f"{situation} causes {intervention}")
-            if relations:
-                return do_steps + [
-                    f"{relation.cause} causes {relation.effect}"
-                    for relation in relations
-                ]
         if do_steps:
             return do_steps
         
@@ -465,6 +498,8 @@ class RealCounterfactualReasoningEngine:
         Returns:
             OutcomeComparison
         """
+        if scenario.blocked:
+            raise ValueError("cannot compare a blocked counterfactual scenario")
         # Calcular diferença
         difference = self._calculate_outcome_difference(
             scenario.actual_outcome,
@@ -560,6 +595,14 @@ class RealCounterfactualReasoningEngine:
             )
 
         scenario = self.generate_counterfactual_scenario(sit, inter)
+        if scenario.blocked:
+            return {
+                "question": q_label,
+                "scenario": scenario,
+                "comparison": None,
+                "plausibility": scenario.plausibility_score,
+                "insights": [],
+            }
         comparison = self.compare_outcomes(scenario)
         return {
             "question": q_label,

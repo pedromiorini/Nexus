@@ -30,7 +30,7 @@ class MCTSNonStringVetoCandidateContractTests(unittest.TestCase):
             self.HostileEquality(): {},
         }
 
-        result = planner.plan("goal", max_iterations=0)
+        result = planner.plan("goal", max_iterations=1)
 
         self.assertEqual(result.vetoed_actions, [{"action": VETOED, "reason": "blocked"}])
         self.assertEqual(result.best_action_sequence, [])

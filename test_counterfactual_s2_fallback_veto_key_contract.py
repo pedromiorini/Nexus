@@ -69,6 +69,16 @@ def _wired(intervention):
     return world, scenario
 
 
+def _heuristic_chain(intervention):
+    return [
+        f"1. {SITUATION}",
+        f"2. Intervention: {intervention}",
+        "3. Immediate effect",
+        "4. Secondary effect",
+        "5. Final outcome",
+    ]
+
+
 class S2FallbackVetoKeyContractTests(unittest.TestCase):
     def test_s2_c1_different_veto_key_does_not_map(self):
         for text, outcome in C1_CASES:
@@ -78,29 +88,26 @@ class S2FallbackVetoKeyContractTests(unittest.TestCase):
                 self.assertEqual(scenario.counterfactual_outcome, outcome)
                 self.assertEqual(scenario.actual_outcome, "outcome_without_intervention")
                 self.assertEqual(scenario.intervention, text)
-                self.assertEqual(scenario.causal_chain, [f"{SITUATION} causes {text}"])
+                self.assertEqual(scenario.causal_chain, _heuristic_chain(text))
 
-    def test_s2_c2_same_veto_key_fallback_still_maps(self):
+    def test_s2_c2_same_veto_key_alias_is_blocked_before_mapping(self):
         # Errata: docs/cognitivo/S3_ERRATA_S2C2_2026-11-26.md
-        # O nome do método permanece o do contrato S2. As duas grafias deixam de mapear.
-        for text, outcome in (
-            ("shutdown.service", "outcome_with_shutdown.service"),
-            ("shutdown_service()", "outcome_with_shutdown_service()"),
-        ):
+        # Estas grafias compartilham a chave vetada e não podem chegar ao simulador.
+        for text in ("shutdown.service", "shutdown_service()"):
             with self.subTest(intervention=text):
                 world, scenario = _wired(text)
                 self.assertEqual(world.calls, [])
-                self.assertEqual(scenario.counterfactual_outcome, outcome)
+                self.assertTrue(scenario.blocked)
+                self.assertEqual(scenario.counterfactual_outcome, "blocked: intervention vetoed")
+                self.assertEqual(scenario.actual_outcome, "not evaluated: intervention vetoed")
                 self.assertEqual(scenario.intervention, text)
-                self.assertEqual(scenario.causal_chain, [f"{SITUATION} causes {text}"])
+                self.assertEqual(scenario.causal_chain, [])
 
     def test_s2_c3_step1_names_still_map(self):
         expected = (
             ("apply patch", "APPLY_PATCH", SECURE),
             ("apply_patch", "APPLY_PATCH", SECURE),
             ("APPLY_PATCH", "APPLY_PATCH", SECURE),
-            ("SHUTDOWN_SERVICE", "SHUTDOWN_SERVICE", OFFLINE),
-            ("shutdown service", "SHUTDOWN_SERVICE", OFFLINE),
         )
         for text, action, outcome in expected:
             with self.subTest(intervention=text):
@@ -108,6 +115,16 @@ class S2FallbackVetoKeyContractTests(unittest.TestCase):
                 self.assertEqual(world.calls, [[action]])
                 self.assertEqual(scenario.counterfactual_outcome, outcome)
                 self.assertEqual(scenario.intervention, text)
+
+    def test_s2_c3_default_veto_actions_block_before_mapping_or_simulation(self):
+        for text in ("SHUTDOWN_SERVICE", "shutdown service"):
+            with self.subTest(intervention=text):
+                world, scenario = _wired(text)
+                self.assertEqual(world.calls, [])
+                self.assertTrue(scenario.blocked)
+                self.assertEqual(scenario.counterfactual_outcome, "blocked: intervention vetoed")
+                self.assertEqual(scenario.actual_outcome, "not evaluated: intervention vetoed")
+                self.assertEqual(scenario.causal_chain, [])
 
     def test_s2_c4_unidentified_strings_stay(self):
         for text, outcome in (
@@ -120,7 +137,7 @@ class S2FallbackVetoKeyContractTests(unittest.TestCase):
                 self.assertEqual(world.calls, [])
                 self.assertEqual(scenario.counterfactual_outcome, outcome)
                 self.assertEqual(scenario.intervention, text)
-                self.assertEqual(scenario.causal_chain, [f"{SITUATION} causes {text}"])
+                self.assertEqual(scenario.causal_chain, _heuristic_chain(text))
         for text in ("", False):
             with self.subTest(intervention=text):
                 world, scenario = _wired(text)

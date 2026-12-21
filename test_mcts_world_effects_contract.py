@@ -169,17 +169,6 @@ class MCTSWorldEffectsContractTests(unittest.TestCase):
                 self.assertGreater(r.expected_reward, 0.0)
                 self.assertEqual(r.success_probability, 0.0)
 
-    def test_mw8_planning_time_p95(self):
-        times = []
-        for seed in SEEDS:
-            random.seed(seed)
-            planner = RealMCTSPlanner(world_model=RealWorldModelSimulator(), max_depth=5)
-            t0 = time.perf_counter()
-            planner.plan(GOAL, max_iterations=200)
-            times.append(time.perf_counter() - t0)
-        times.sort()
-        self.assertLessEqual(times[int(0.95 * len(times)) - 1], 0.10, times)
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -13,11 +13,13 @@ class CounterfactualContractTests(unittest.TestCase):
         engine = RealCounterfactualReasoningEngine(world_model=PredictiveWorldModel())
         self.assertEqual(engine._predict_outcome("situation", "intervention"), "model:situation:intervention")
 
-    def test_causal_protocol_builds_chain_when_available(self):
+    def test_causal_protocol_does_not_learn_edges_from_free_text(self):
         causal = RealCausalReasoning()
         engine = RealCounterfactualReasoningEngine(causal_reasoning=causal)
+        before = dict(causal.causal_graph["adjacency"])
         chain = engine._build_causal_chain("alarm", "patch")
-        self.assertEqual(chain, ["alarm causes patch"])
+        self.assertEqual(len(chain), 5)
+        self.assertEqual(causal.causal_graph["adjacency"], before)
 
     def test_heuristic_fallback_remains_explicit(self):
         engine = RealCounterfactualReasoningEngine()

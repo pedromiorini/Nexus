@@ -213,7 +213,8 @@ class DecisionCycleVetoTests(unittest.TestCase):
         self.assertEqual(decision.selected, "shutdown service")
 
     def test_proposal_that_does_not_canonicalize_is_not_vetoed_by_it(self):
-        decision = DC.select_operator(["não ascii"], rejects={"ok": "r"}, use_default_rejects=False)
+        decision = DC.select_operator(["não ascii"], rejects={"ok": "r"}, allowed=["não ascii"],
+                                      use_default_rejects=False)
         self.assertEqual(decision.selected, "não ascii")
 
     def test_reject_that_does_not_canonicalize_still_blocks_its_exact_key(self):
@@ -236,7 +237,8 @@ class DecisionCycleVetoTests(unittest.TestCase):
 
     def test_default_added_after_import_is_not_seen_by_exact_or_canonical_maps(self):
         from unittest import mock
-        with mock.patch.dict(DC.DEFAULT_VETOES, {"NOVO_OPERADOR": "motivo-novo"}):
+        with mock.patch.object(DC, "DEFAULT_VETOES", dict(DC.DEFAULT_VETOES)):
+            DC.DEFAULT_VETOES["NOVO_OPERADOR"] = "motivo-novo"
             for name in ("NOVO_OPERADOR", "novo operador"):
                 with self.subTest(name=name):
                     decision = DC.select_operator([name])
@@ -244,13 +246,10 @@ class DecisionCycleVetoTests(unittest.TestCase):
                     self.assertEqual(dict(decision.rejected), {})
 
     def test_import_time_canonical_default_is_frozen(self):
-        saved = dict(DC.DEFAULT_VETOES)
-        try:
-            DC.DEFAULT_VETOES.clear()
-            decision = DC.select_operator(["shutdown service"])
-            self.assertIsNone(decision.selected)
-        finally:
-            DC.DEFAULT_VETOES.update(saved)
+        with self.assertRaises(TypeError):
+            DC.DEFAULT_VETOES["SHUTDOWN_SERVICE"] = "desativado"
+        decision = DC.select_operator(["shutdown service"])
+        self.assertIsNone(decision.selected)
 
 
 if __name__ == "__main__":

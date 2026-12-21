@@ -137,7 +137,7 @@ class V3SwitchTests(unittest.TestCase):
         planner = RealMCTSPlanner(world_model=_wm(), vetoes=mine)
         mine["ESCALATE"] = "y"
         self.assertEqual(planner.vetoes, {"MONITOR": "x"})
-        before = copy.deepcopy(mp.DEFAULT_VETOES)
+        before = copy.deepcopy(dict(mp.DEFAULT_VETOES))
         _plan(SEEDS20[0], actions=["IGNORE_ALERT", "MONITOR"])
         self.assertEqual(mp.DEFAULT_VETOES, before)
 

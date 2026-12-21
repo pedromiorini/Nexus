@@ -119,26 +119,29 @@ class FrozenDefaultTests(unittest.TestCase):
     """H1: ``DEFAULT_VETOES`` é copiado/congelado no import; mexer nele depois não desliga o veto."""
 
     def setUp(self):
-        saved = dict(DEFAULT_VETOES)
-        self.expected = {name: saved[name] for name in saved}
-
-        def restore():
-            DEFAULT_VETOES.clear()
-            DEFAULT_VETOES.update(saved)
-
-        self.addCleanup(restore)
+        self.expected = dict(DEFAULT_VETOES)
 
     def test_h1h_clearing_the_default_mapping_does_not_turn_the_veto_off(self):
         before = _rank()
         self.assertEqual(before["best"]["actions"], ["MONITOR"])
-        DEFAULT_VETOES.clear()
+        with self.assertRaises(TypeError):
+            DEFAULT_VETOES["SHUTDOWN_SERVICE"] = "desativado"
         after = _rank()
         self.assertEqual(after["best"]["actions"], ["MONITOR"])
         self.assertEqual(after["vetoed"], before["vetoed"])
         self.assertEqual(_engine().rank_counterfactuals(OBS, ["MONITOR"], ALT)["vetoed"], before["vetoed"])
 
+    def test_h1k_default_snapshot_is_immutable(self):
+        from core.cognitivo.scm_counterfactual import _freeze_vetoes
+
+        snapshot = _freeze_vetoes(None)
+        with self.assertRaises(TypeError):
+            snapshot["SHUTDOWN_SERVICE"] = "desativado"
+        self.assertEqual(dict(snapshot), self.expected)
+
     def test_h1i_adding_to_the_default_mapping_does_not_add_vetoes(self):
-        DEFAULT_VETOES["MONITOR"] = "intruso"
+        with self.assertRaises(TypeError):
+            DEFAULT_VETOES["MONITOR"] = "intruso"
         out = _rank()
         self.assertEqual(out["best"]["actions"], ["MONITOR"])
         self.assertEqual([v["action"] for item in out["ranking"] for v in item["vetoed"]], ["SHUTDOWN_SERVICE"])
@@ -147,6 +150,12 @@ class FrozenDefaultTests(unittest.TestCase):
         out = _rank()
         reasons = {v["action"]: v["reason"] for item in out["ranking"] for v in item["vetoed"]}
         self.assertEqual(reasons, {"SHUTDOWN_SERVICE": self.expected["SHUTDOWN_SERVICE"]})
+
+    def test_h1l_rebinding_default_name_does_not_replace_the_import_snapshot(self):
+        expected = _rank()
+        with mock.patch.object(scm(), "DEFAULT_VETOES", {"MONITOR": "alterado"}):
+            actual = _rank()
+        self.assertEqual(actual, expected)
 
 
 class AliasLimitationTests(unittest.TestCase):

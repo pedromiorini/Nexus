@@ -79,16 +79,21 @@ _SEPARATORS.sub("_", text)
 
 ### `vk_mcts_non_str_candidate_vetoed` (M3a; retirado por engano em `dca56c4`, reativado na rodada 2)
 - Arquivo: `core/cognitivo/mcts_planner.py`
-- Trecho:
+- Trecho atual em `_filter_vetoed_actions` (agulha reancorada após mudança da implementação):
 ```
-if not isinstance(action, str) or any(v["action"] == action for v in vetoed):
+            if not isinstance(action, str):
+                continue
 ```
 - Substituição:
 ```
-if any(v["action"] == action for v in vetoed):
+            if not isinstance(action, str) and not any(item["action"] == action for item in (vetoed or [])):
+                continue
+            if not isinstance(action, str):
+                continue
 ```
-- Por quê **não** é equivalente (Pearl): um candidato não-`str` cujo `__eq__` levanta exceção quebra `plan()` sem a
-  guarda; o valor de retorno igual escondia a chamada ao método do chamador. Morto por
-  `test_red_pr157_pearl.S3EntradaNaoStrNaoChamaMetodoDoChamador.test_plan_nao_chama_eq_de_candidato_nao_str`. O par
-  `vk_lookup_non_str_hashed` (M3b, `if action in vetoes:` sem `isinstance`, `__hash__` hostil) foi adicionado e é morto
-  pelo outro teste de S3.
+- Por quê **não** é equivalente (Pearl): a substituição introduz comparação de igualdade entre um candidato não-`str`
+  e ações vetadas já registradas. Um objeto cujo `__eq__` levanta exceção falha no filtro, embora a implementação
+  correta descarte candidatos não textuais antes de consultar ou deduplicar vetos. O contrato discriminante é
+  `test_mcts_available_actions_veto_regression_contract.MCTSAvailableActionsVetoRegressionTests.test_non_text_candidate_is_skipped_before_veto_deduplication`.
+  O par `vk_lookup_non_str_hashed` (M3b, `if action in vetoes:` sem `isinstance`, `__hash__` hostil) continua distinto
+  e é morto pelo outro teste de S3.

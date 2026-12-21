@@ -73,7 +73,7 @@ class SC11ClaimsAreMarkedUnverified(unittest.TestCase):
         scenario = engine.generate_counterfactual_scenario("system vulnerable", "DEPLOY_FIX")
         self.assertEqual(
             scenario.counterfactual_outcome,
-            "state:alert_level=high,security_patch_applied=False,system_status=secure",
+            "state:alert_level=high,security_patch_applied=False,system_status=vulnerable",
         )
         self.assertEqual(engine.unverified_claims[scenario.scenario_id], ["DEPLOY_FIX: system_status=secure"])
         other = engine.generate_counterfactual_scenario("system vulnerable", "APPLY_PATCH")
@@ -236,7 +236,7 @@ class SC13VerifiedStateIsSeparate(unittest.TestCase):
         causal.extract_causal_relations("DEPLOY_FIX causes system_status secure")
         scenario = _engine(causal).generate_counterfactual_scenario("system vulnerable", "DEPLOY_FIX")
         self.assertEqual(scenario.counterfactual_outcome,
-                         "state:alert_level=high,security_patch_applied=False,system_status=secure")
+                         "state:alert_level=high,security_patch_applied=False,system_status=vulnerable")
 
 
 if __name__ == "__main__":

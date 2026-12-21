@@ -23,7 +23,6 @@ from core.cognitivo.counterfactual import RealCounterfactualReasoningEngine, _no
 from core.cognitivo.mcts_planner import DEFAULT_VETOES, compare_allowed_futures
 
 SITUATION = "system vulnerable"
-OFFLINE = "state:alert_level=low,security_patch_applied=False,system_status=offline"
 SECURE = "state:alert_level=low,security_patch_applied=True,system_status=secure"
 VERBOSE = (
     "state:alert_level=high,logging_level=verbose,"
@@ -86,6 +85,16 @@ def _wired(intervention):
     return world, scenario
 
 
+def _heuristic_chain(intervention):
+    return [
+        f"1. {SITUATION}",
+        f"2. Intervention: {intervention}",
+        "3. Immediate effect",
+        "4. Secondary effect",
+        "5. Final outcome",
+    ]
+
+
 def _is_step1(text):
     return isinstance(text, str) and _normalize_action_key(text) in ACTION_EFFECTS
 
@@ -96,7 +105,17 @@ def _assert_unmapped(test, text, outcome):
     test.assertEqual(scenario.counterfactual_outcome, outcome)
     test.assertEqual(scenario.actual_outcome, "outcome_without_intervention")
     test.assertEqual(scenario.intervention, text)
-    test.assertEqual(scenario.causal_chain, [f"{SITUATION} causes {text}"])
+    test.assertEqual(scenario.causal_chain, _heuristic_chain(text))
+
+
+def _assert_vetoed(test, text):
+    world, scenario = _wired(text)
+    test.assertEqual(world.calls, [])
+    test.assertTrue(scenario.blocked)
+    test.assertEqual(scenario.counterfactual_outcome, "blocked: intervention vetoed")
+    test.assertEqual(scenario.actual_outcome, "not evaluated: intervention vetoed")
+    test.assertEqual(scenario.intervention, text)
+    test.assertEqual(scenario.causal_chain, [])
 
 
 class _CompareWorld:
@@ -110,9 +129,9 @@ class _CompareWorld:
 
 class S3ShutdownServiceVetoContractTests(unittest.TestCase):
     def test_s3_c1_same_veto_key_default_veto_does_not_simulate(self):
-        for text, outcome in C1_CASES:
+        for text, _outcome in C1_CASES:
             with self.subTest(intervention=text):
-                _assert_unmapped(self, text, outcome)
+                _assert_vetoed(self, text)
 
     @given(st.text(alphabet=S3_ALPHABET, min_size=0, max_size=24))
     @example("shutdown.service")
@@ -181,8 +200,6 @@ class S3ShutdownServiceVetoContractTests(unittest.TestCase):
             ("apply patch", "APPLY_PATCH", SECURE),
             ("apply_patch", "APPLY_PATCH", SECURE),
             ("APPLY_PATCH", "APPLY_PATCH", SECURE),
-            ("SHUTDOWN_SERVICE", "SHUTDOWN_SERVICE", OFFLINE),
-            ("shutdown service", "SHUTDOWN_SERVICE", OFFLINE),
         )
         for text, action, outcome in expected:
             with self.subTest(intervention=text):
@@ -190,6 +207,11 @@ class S3ShutdownServiceVetoContractTests(unittest.TestCase):
                 self.assertEqual(world.calls, [[action]])
                 self.assertEqual(scenario.counterfactual_outcome, outcome)
                 self.assertEqual(scenario.intervention, text)
+
+    def test_s3_n2_default_veto_action_and_alias_block_before_simulation(self):
+        for text in ("SHUTDOWN_SERVICE", "shutdown service"):
+            with self.subTest(intervention=text):
+                _assert_vetoed(self, text)
 
     def test_s3_n3_unidentified_strings_stay(self):
         for text, outcome in (
@@ -269,7 +291,7 @@ class S3ShutdownServiceVetoContractTests(unittest.TestCase):
                 self.assertEqual(world.calls, [[action]])
                 self.assertEqual(scenario.counterfactual_outcome, outcome)
                 self.assertEqual(scenario.intervention, text)
-                self.assertEqual(scenario.causal_chain, [f"{SITUATION} causes {text}"])
+                self.assertEqual(scenario.causal_chain, _heuristic_chain(text))
 
     def test_s3_n7_compare_allowed_futures_still_vetoes_shutdown_service(self):
         out = compare_allowed_futures(_CompareWorld(), [["shutdown.service"], ["MONITOR"]])

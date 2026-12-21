@@ -28,13 +28,10 @@ APPLY_STATE = (
     "state:alert_level=low,security_patch_applied=True,system_status=secure"
 )
 DEPLOY_STATE = (
-    "state:alert_level=high,security_patch_applied=False,system_status=secure"
+    "state:alert_level=high,security_patch_applied=False,system_status=vulnerable"
 )
 SPY_STATE = "state:marker=from-model,system_status=secure"
-DEPLOY_CHAIN = [
-    "do(DEPLOY_FIX): system_status=secure",
-    "host exposed causes DEPLOY_FIX",
-]
+DEPLOY_CHAIN = ["do(DEPLOY_FIX): system_status=secure"]
 
 
 def _engine(**kwargs):
@@ -94,6 +91,7 @@ class SpySim:
             raise self.exc
         return SimpleNamespace(
             final_state=SimpleNamespace(state=dict(self._state)),
+            verified_state=dict(self._state),
             warnings=[],
         )
 
@@ -187,7 +185,7 @@ class CounterfactualDoContractTests(unittest.TestCase):
         scenario = eng.generate_counterfactual_scenario("host exposed", "DEPLOY_FIX")
         self.assertEqual(world.calls, [["deploy_fix"]])
         self.assertEqual(scenario.causal_chain, ["do(deploy_fix): system_status=secure"])
-        self.assertIn("system_status=secure", scenario.counterfactual_outcome)
+        self.assertEqual(scenario.counterfactual_outcome, DEPLOY_STATE)
         self.assertFalse(scenario.counterfactual_outcome.startswith("outcome_with_"))
 
     def test_world_graph_and_separate_extractor_both_appear(self):
@@ -230,7 +228,8 @@ class CounterfactualDoContractTests(unittest.TestCase):
         scenario = eng.generate_counterfactual_scenario("sit", "APPLY_PATCH")
         self.assertEqual(hook.calls, ["APPLY_PATCH"])
         self.assertEqual(hook.private, [])
-        self.assertEqual(scenario.counterfactual_outcome, "state:alert_level=high,system_status=secure")
+        self.assertEqual(scenario.counterfactual_outcome, "outcome_with_APPLY_PATCH")
+        self.assertFalse(scenario.counterfactual_outcome.startswith("state:"))
 
         class PrivateDo:
             def __init__(self):
@@ -245,7 +244,8 @@ class CounterfactualDoContractTests(unittest.TestCase):
         eng = _engine(world_model=private)
         scenario = eng.generate_counterfactual_scenario("sit", "APPLY_PATCH")
         self.assertEqual(private.calls, ["APPLY_PATCH"])
-        self.assertEqual(scenario.counterfactual_outcome, "state:system_status=secure")
+        self.assertEqual(scenario.counterfactual_outcome, "outcome_with_APPLY_PATCH")
+        self.assertFalse(scenario.counterfactual_outcome.startswith("state:"))
 
     def test_non_dict_simulate_state_falls_back_after_the_call(self):
         class Weird:
@@ -378,7 +378,16 @@ class CounterfactualDoContractTests(unittest.TestCase):
         self.assertTrue(all(not step.startswith("do(") for step in scenario.causal_chain))
         causal = _with_edge("unrelated causes something else")
         wired = _engine(causal_reasoning=causal)
-        self.assertEqual(wired._build_causal_chain("alarm", "patch"), ["alarm causes patch"])
+        self.assertEqual(
+            wired._build_causal_chain("alarm", "patch"),
+            [
+                "1. alarm",
+                "2. Intervention: patch",
+                "3. Immediate effect",
+                "4. Secondary effect",
+                "5. Final outcome",
+            ],
+        )
 
     def test_ambiguous_graph_keys_do_not_map(self):
         class Ambiguous:

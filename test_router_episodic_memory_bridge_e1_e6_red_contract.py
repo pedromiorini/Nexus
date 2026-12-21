@@ -51,7 +51,7 @@ class ErrataC5AndE2EmptySuccess(unittest.TestCase):
         self.assertEqual(first["answer"], "No answer generated")
         self.assertEqual(
             first["modules_executed"],
-            ["jailbreak", "budget", "memory", "episodic", "log"],
+            ["budget", "jailbreak", "memory", "episodic", "log"],
         )
         self.assertNotIn("episodic", first)
         self.assertNotIn("episode_id", first)
@@ -159,8 +159,8 @@ class E4NoEpisodesWhenTheSearchDoesNotSucceed(unittest.TestCase):
                 with bridge.silence():
                     result = router.route(prompt, {})
                 self.assertIs(result["success"], False)
-                self.assertEqual(result["error"], "JAILBREAK_CHECK_FAILED")
-                self.assertEqual(result["failed_modules"], ["jailbreak"])
+                self.assertEqual(result["error"], "BUDGET_CHECK_FAILED")
+                self.assertEqual(result["failed_modules"], ["budget"])
                 self.assertNotIn("episodes", result)
 
 

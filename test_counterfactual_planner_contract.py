@@ -182,7 +182,8 @@ class CounterfactualPlannerContractTests(unittest.TestCase):
         sc = eng.generate_counterfactual_scenario("alarm", "patch")
         self.assertEqual(sc.actual_outcome, "wm:alarm:None")
         self.assertEqual(sc.counterfactual_outcome, "wm:alarm:patch")
-        self.assertEqual(sc.causal_chain[0], "alarm causes patch")
+        self.assertEqual(sc.causal_chain[0], "1. alarm")
+        self.assertNotIn("alarm causes patch", sc.causal_chain)
         self.assertEqual(sc.causal_chain[-1], "planner: PATCH")
         self.assertEqual(stub.calls, [("alarm", ["patch"], PROBE)])
 

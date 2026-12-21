@@ -14,6 +14,7 @@ from core.constitutional_brain import (
     EthicsGuard,
     ModuleType,
 )
+from test_router_fail_closed_contract import _budget_capabilities
 
 MODULE_NAMES = frozenset({
     "BUDGET",
@@ -40,13 +41,14 @@ ZERO_STATISTICS = {
 }
 
 
-class RouterDoesNotCallTheDecisionCycle(unittest.TestCase):
-    def test_route_ping_with_empty_modules_does_not_call_the_cycle(self):
+class RouterCallsDecisionCycleAfterBudgetReservation(unittest.TestCase):
+    def test_route_ping_with_budget_only_invokes_the_cycle_once(self):
         calls = []
         log = SimpleNamespace(log_event=lambda *args, **kwargs: "hash")
         jailbreak = SimpleNamespace(detect=lambda prompt: SimpleNamespace(detected=False))
         guard = EthicsGuard(log, jailbreak)
-        router = CentralRouter({}, guard)
+        budget = _budget_capabilities(SimpleNamespace(reserve_budget=lambda *args, **kwargs: True))
+        router = CentralRouter({ModuleType.BUDGET: budget}, guard)
         real = decision_cycle.run_decision_cycle
 
         def spy(*args, **kwargs):

@@ -277,13 +277,10 @@ class DC5Constraint(unittest.TestCase):
     def test_default_vetoes_are_frozen_at_import(self):
         m = dc()
         from core.cognitivo import mcts_planner
-        saved = dict(mcts_planner.DEFAULT_VETOES)
-        try:
-            mcts_planner.DEFAULT_VETOES.clear()
-            decision = m.select_operator(["SHUTDOWN_SERVICE", "MONITOR"])
-            self.assertEqual(decision.selected, "MONITOR")
-        finally:
-            mcts_planner.DEFAULT_VETOES.update(saved)
+        with self.assertRaises(TypeError):
+            mcts_planner.DEFAULT_VETOES["SHUTDOWN_SERVICE"] = "desativado"
+        decision = m.select_operator(["SHUTDOWN_SERVICE", "MONITOR"])
+        self.assertEqual(decision.selected, "MONITOR")
 
     def test_duplicate_reject_keys_first_wins(self):
         m = dc()

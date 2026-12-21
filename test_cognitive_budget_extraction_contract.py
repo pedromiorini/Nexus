@@ -142,28 +142,31 @@ class CognitiveBudgetExtractionContractTests(unittest.TestCase):
         self.assertEqual(budget.usage, {resource: 0 for resource in budget.limits})
         self.assertEqual(budget.get_status()["session"], "SESSION-42000")
 
-    def test_request_budget_checks_current_usage_without_consuming(self):
+    def test_request_budget_is_pure_and_reserve_budget_enforces_the_limit(self):
         extracted = self._extracted()
         budget = extracted.RealCognitiveBudgetEnforcer()
         for resource, limit in budget.limits.items():
             with self.subTest(resource=resource.value):
                 budget.usage[resource] = limit - 1
-                before = dict(budget.usage)
                 self.assertTrue(budget.request_budget(resource, 1))
-                self.assertEqual(budget.usage, before)
-                self.assertFalse(budget.request_budget(resource, 2))
+                self.assertEqual(budget.usage[resource], limit - 1)
+                self.assertTrue(budget.reserve_budget(resource, 1))
+                self.assertEqual(budget.usage[resource], limit)
+                before = dict(budget.usage)
+                self.assertFalse(budget.request_budget(resource, 1))
+                self.assertFalse(budget.reserve_budget(resource, 1))
                 self.assertEqual(budget.usage, before)
 
-    def test_consume_and_get_status_report_unbounded_increment(self):
+    def test_consume_and_get_status_report_bounded_increment(self):
         extracted = self._extracted()
         budget = extracted.RealCognitiveBudgetEnforcer()
         resource = extracted.ResourceType.MEMORY_RETRIEVALS
-        budget.consume(resource, 1.5)
-        budget.consume(resource, budget.limits[resource])
+        self.assertTrue(budget.consume(resource, 1.5))
+        self.assertFalse(budget.consume(resource, budget.limits[resource]))
         status = budget.get_status()
-        self.assertEqual(status["usage"][resource.value], 501.5)
+        self.assertEqual(status["usage"][resource.value], 1.5)
         self.assertEqual(status["limits"][resource.value], 500)
-        self.assertEqual(budget.usage[resource], 501.5)
+        self.assertEqual(budget.usage[resource], 1.5)
 
 
 if __name__ == "__main__":
