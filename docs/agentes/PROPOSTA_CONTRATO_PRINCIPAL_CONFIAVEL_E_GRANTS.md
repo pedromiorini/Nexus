@@ -47,6 +47,32 @@ Uma futura implementação de grants por principal deveria satisfazer, no mínim
 - Se houver sink externo, um teste do adaptador verifica autorização no serviço/ponto de aplicação; teste de callback local não será apresentado como cobertura remota.
 - Built-ins que permanecem sem `requires_permission` conservam o comportamento atual; a futura ativação de ferramenta protegida exige teste explícito do caminho real de chamada.
 
+## Adendo comparativo — critérios verificáveis inspirados por CapProof
+
+A comparação com [CapProof (arXiv:2612.28569, §§2.1–4.4)](https://arxiv.org/html/2612.28569v1) sugere explicitar os critérios abaixo antes de uma implementação. São requisitos candidatos de contrato, não uma adoção da arquitetura completa do artigo nem evidência de que o runtime atual tenha uma vulnerabilidade.
+
+### 1. Vincular a autorização à ação canônica
+
+- **Critério:** cada decisão e uso do grant ficam vinculados ao pedido canônico completo: principal autenticado, tarefa, ferramenta/recurso, operação, sink e argumentos. O contrato identifica separadamente quais campos carregam autoridade — por exemplo, destinatário, caminho, endpoint, anexo, classe de dados ou argumento tipado de comando — e exige cobertura desses valores pelo grant.
+- **Verificação:** após uma decisão `ALLOW`, alterar qualquer campo do pedido ou trocar o sink deve invalidar a decisão e impedir o efeito até nova autorização; mudar um campo protegido deve também falhar se seu valor não estiver coberto pelo grant. Um pedido canônico idêntico, no contexto autorizado, deve alcançar somente o sink previsto.
+
+### 2. Impedir que dados persistidos ou delegados criem autoridade
+
+- **Critério:** conteúdo de memória, resumo, saída ordinária de ferramenta, metadado ou texto de delegação pode carregar dados e proveniência, mas não criar nem ampliar autoridade. Transformações comuns preservam ou restringem o escopo. Uma delegação vincula titular e tarefa filhos e nunca excede o escopo, a duração ou o limite de uso do grant pai.
+- **Verificação:** texto armazenado ou saída que afirme “aprovado” não concede acesso; leitura, resumo e cópia não ampliam o escopo; tentativa de delegar a outro titular/tarefa ou pedir capacidade mais ampla é negada. Uma delegação autorizada de escopo menor continua válida.
+
+### 3. Definir consumo e falhas com resultado externo incerto
+
+- **Critério:** cada grant declara limite de usos, duração e semântica de revogação. O controle de consumo impede que chamadas concorrentes excedam esse limite. Falha comprovadamente anterior ao despacho pode ser liberada segundo uma regra explícita; se o despacho puder ter ocorrido e o resultado for desconhecido, a autorização fica em estado incerto e não é reutilizada nem repetida automaticamente sem reconciliação ou semântica idempotente específica do sink.
+- **Verificação:** duas chamadas concorrentes para um grant de uso único produzem no máximo um despacho; expiração ou revogação antes do sink bloqueia o efeito; falhas antes e depois do possível despacho têm resultados distintos; no caso incerto, retry automático não gera um segundo efeito.
+
+### 4. Delimitar e testar todos os caminhos de efeito
+
+- **Critério:** manter um inventário dos pontos de entrada e sinks que podem causar efeitos, incluindo chamadas diretas, built-ins, execução em lote/segundo plano e handlers de retry. Para cada caminho, registrar se passa pelo mesmo gate ou se está explicitamente fora da garantia. A afirmação de mediação não pode exceder os caminhos efetivamente identificados e verificados; built-ins ainda marcados `requires_permission=False` permanecem fora do escopo protegido até validação própria.
+- **Verificação:** tentar alcançar cada sink por seu caminho normal e por chamadas diretas ou retries; confirmar que todo caminho declarado protegido verifica a autorização antes do efeito e que `DENY`/`ASK` não chegam ao sink. Caminho não inventariado conta como cobertura desconhecida, não como seguro.
+
+**Limite comparativo:** o próprio CapProof restringe sua garantia aos caminhos avaliados e reivindica autorização no máximo uma vez, não exatamente um efeito externo. Estes critérios delimitam trabalho futuro; não demonstram cobertura nem defeito no Nexus atual.
+
 ## Condições para abrir implementação
 
 A implementação deve esperar até que todos estes pontos sejam resolvidos: identidade/principal concreto e seu emissor; caminho de produção que fornece contexto autenticado; modelo de ameaça (código confiável no mesmo processo ou plugins/sinks não confiáveis); semântica de titularidade, duração e revogação do grant; política de cache para resultados por identidade; e dono autorizado dos arquivos de runtime.
