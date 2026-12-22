@@ -1,13 +1,4 @@
 # Claims (leases): vivem só no branch do PR aberto; o último commit do PR remove o claim antes do merge (§9C.3, v3.4.2).
 # Dois claims ativos não podem cobrir o mesmo arquivo. Prazo máximo recomendado: 72 h.
 schema_version: 1
-claims:
-  - agente: axis
-    tarefa: "Draft PR contra main (pendente de abertura): proposta documental de principal confiável e grants de ferramentas"
-    arquivos:
-      - CONTINUATION.md
-      - NEXUS_DECISIONS.md
-      - docs/agentes/PROPOSTA_CONTRATO_PRINCIPAL_CONFIAVEL_E_GRANTS.md
-      - docs/agentes/REGISTRO_AGENTES.yaml
-      - docs/agentes/CLAIMS.yaml
-    expira_em: "2026-12-24T16:45:00Z"
+claims: []
