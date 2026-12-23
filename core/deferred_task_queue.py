@@ -335,7 +335,7 @@ class DeferredTaskQueue:
                 type(raw["max_attempts"]) is not int
                 or raw["max_attempts"] < 1
                 or raw["max_attempts"] != self.max_attempts
-                or raw["attempts"] > raw["max_attempts"]
+                or raw["attempts"] >= raw["max_attempts"]
             ):
                 raise ValueError("max_attempts inválido ou incompatível com a fila no snapshot")
             if not isinstance(raw["last_reason"], str):
