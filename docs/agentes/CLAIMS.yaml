@@ -1,12 +1,4 @@
 # Claims (leases): vivem só no branch do PR aberto; o último commit do PR remove o claim antes do merge (§9C.3, v3.4.2).
 # Dois claims ativos não podem cobrir o mesmo arquivo. Prazo máximo recomendado: 72 h.
 schema_version: 1
-claims:
-  - agente: axis
-    tarefa: "Draft PR pendente: extração compatível de ConsciousContent e GlobalWorkspace para core/global_workspace.py"
-    arquivos:
-      - core/constitutional_brain.py
-      - core/global_workspace.py
-      - test_global_workspace_extraction_contract.py
-      - docs/agentes/CLAIMS.yaml
-    expira_em: "2026-12-26T05:27:00Z"
+claims: []
