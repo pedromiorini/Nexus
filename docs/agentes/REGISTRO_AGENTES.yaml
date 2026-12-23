@@ -39,7 +39,7 @@ agentes:
       versao_aceita: "3.4.2"
     conhecimentos: [contratos de registro de agentes, validação local do Nexus]
     skills: [contract-first-bugfix, repo-evidence-audit]
-    escopo_arquivos: [docs/agentes/**, tools/agente/validar_registro.py, test_agent_registry_contract.py, tools/targeted_mutation.py, CONTINUATION.md]
+    escopo_arquivos: [docs/agentes/**, tools/agente/validar_registro.py, test_agent_registry_contract.py, test_state_stray_marker_contract.py, test_cognitivo_mutation_classifier_contract.py, tools/targeted_mutation.py, CONTINUATION.md]
     limites: [somente escopo local autorizado, sem push ou PR ou merge, preservar registro do Grok e worktrees alheias]
     assinaturas_commit: ["axis603@bot.cue.im"]
     contato: pedromiorini (GitHub)
