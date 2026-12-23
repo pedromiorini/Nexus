@@ -239,9 +239,9 @@
         "functions": 6
       }
     ],
-    "core_lines": 18875,
-    "classes": 150,
-    "functions": 537,
+    "core_lines": 18726,
+    "classes": 148,
+    "functions": 529,
     "pass_only_functions": [],
     "constant_return_functions": [
       {
@@ -314,7 +314,7 @@
   "code_claim_inventory": {
     "by_level": {
       "strong_capability_claim": 51,
-      "scientific_terminology": 241,
+      "scientific_terminology": 233,
       "neutral_identifier": 63
     },
     "items": [
@@ -357,7 +357,7 @@
       {
         "level": "scientific_terminology",
         "label": "consciência/consciousness",
-        "occurrences": 211,
+        "occurrences": 206,
         "examples": [
           "• × POST17 (Consciousness): Consciência perceptual",
           "def __init__(self, memory=None, consciousness=None):",
@@ -367,11 +367,11 @@
       {
         "level": "scientific_terminology",
         "label": "teorias nomeadas",
-        "occurrences": 30,
+        "occurrences": 27,
         "examples": [
-          "Conteúdo na Global Workspace (consciente).",
-          "Baseado em Global Workspace Theory (Baars, 1988):",
-          "Baseado em Higher-Order Thought Theory (Rosenthal):"
+          "Baseado em Higher-Order Thought Theory (Rosenthal):",
+          "- Global Workspace (Baars): Integração de informação",
+          "- Global Workspace Theory (Baars, 1988, 1997)"
         ]
       },
       {
