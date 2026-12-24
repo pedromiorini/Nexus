@@ -152,6 +152,7 @@ import sys
 from vita.nexus_constitutional_bridge_v3 import NexusConstitutionalBridge
 from core.vram_defense_guard import VramDefenseGuard
 from core.deferred_task_queue import DeferredTaskQueue
+from core.arithmetic import maybe_apply_explicit_arithmetic
 from core.safe_exceptions import safe_exception_type_name as _router_safe_exception_name
 from core.temporal_facts import TemporalFactStore  # noqa: F401  (compatibilidade: reexport legado)
 from core.question_generator import Question, QuestionGenerator
@@ -16506,6 +16507,8 @@ class CompleteNexusBrain:
             print(f"🎯 FINAL: mcts_plan value = {result.get('mcts_plan', 'NOT FOUND!')}")
             print(f"🎯 FINAL: result keys = {list(result.keys())}")
             print("="*80)
+            # Substitui a resposta apenas para uma expressão numérica explícita válida.
+            maybe_apply_explicit_arithmetic(question, result, reasoning_result)
             # ========================================================
 
             # Uma passagem de competição e broadcast por ciclo think() concluído.
