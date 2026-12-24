@@ -50,6 +50,8 @@ class GlobalWorkspace:
     DEFAULT_MAX_PENDING = 1000
 
     def __init__(self, capacity: int = 1, max_pending: int = DEFAULT_MAX_PENDING):
+        if isinstance(capacity, bool) or not isinstance(capacity, int) or capacity < 1:
+            raise ValueError("capacity deve ser inteiro >= 1")
         if isinstance(max_pending, bool) or not isinstance(max_pending, int) or max_pending < 1:
             raise ValueError("max_pending deve ser inteiro >= 1")
         self.capacity = capacity  # Quantos itens conscientes simultâneos (default: 1)
