@@ -1,12 +1,4 @@
 # Claims (leases): vivem só no branch do PR aberto; o último commit do PR remove o claim antes do merge (§9C.3, v3.4.2).
 # Dois claims ativos não podem cobrir o mesmo arquivo. Prazo máximo recomendado: 72 h.
 schema_version: 1
-claims:
-  - agente: grok-bot
-    tarefa: "GlobalWorkspace recusa capacity bool, não-int e menor que 1 na construção"
-    arquivos:
-      - core/global_workspace.py
-      - test_global_workspace_capacity_contract.py
-      - docs/agentes/EVOLUCAO_2026-12-24.md
-      - docs/agentes/CLAIMS.yaml
-    expira_em: "2026-12-27T06:00:00+00:00"
+claims: []
