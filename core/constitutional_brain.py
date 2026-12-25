@@ -217,8 +217,58 @@ from core.cognitivo.knowledge_graph import Entity, QueryResult, RealKnowledgeGra
 class RealNeuroSymbolicReasoning:
     """POST2+11: Neurosymbolic Reasoning - CONSOLIDADO"""
 
+    _NEGATION_MARKERS = ("nao", "not", "nunca")
+    _ACCENT_MAP = str.maketrans(
+        "áàâãäéèêëíìîïóòôõöúùûüçñýÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇÑÝ",
+        "aaaaaeeeeiiiiooooouuuucnyAAAAAEEEEIIIIOOOOOUUUUCNY",
+    )
+
     def __init__(self, memory: RealHierarchicalMemory):
         self.memory = memory
+
+    def _normalize_evidence_text(self, text: str) -> str:
+        """Minúsculas, sem acentos, pontuação e espaços normalizados."""
+        if not isinstance(text, str):
+            return ""
+        lowered = text.lower().translate(self._ACCENT_MAP)
+        chars = []
+        for ch in lowered:
+            if ch.isalnum() or ch.isspace():
+                chars.append(ch)
+            else:
+                chars.append(" ")
+        return " ".join("".join(chars).split())
+
+    def _marker_inserted_before_predicate(self, longer: List[str], shorter: List[str]) -> bool:
+        if len(longer) != len(shorter) + 1:
+            return False
+        for index, token in enumerate(longer):
+            if token in self._NEGATION_MARKERS and index < len(longer) - 1:
+                if longer[:index] + longer[index + 1 :] == shorter:
+                    return True
+        return False
+
+    def _contents_contradict(self, left: str, right: str) -> bool:
+        left_tokens = self._normalize_evidence_text(left).split()
+        right_tokens = self._normalize_evidence_text(right).split()
+        if not left_tokens or not right_tokens or left_tokens == right_tokens:
+            return False
+        return self._marker_inserted_before_predicate(
+            left_tokens, right_tokens
+        ) or self._marker_inserted_before_predicate(right_tokens, left_tokens)
+
+    def _find_contradictions(self, evidence: List[Dict]) -> List[List[str]]:
+        pairs: List[List[str]] = []
+        contents = []
+        for item in evidence:
+            content = item.get("content") if isinstance(item, dict) else None
+            if isinstance(content, str):
+                contents.append(content)
+        for i, left in enumerate(contents):
+            for right in contents[i + 1 :]:
+                if self._contents_contradict(left, right):
+                    pairs.append([left, right])
+        return pairs
 
     def reason(self, question: str) -> Dict:
         """Raciocinar com base em evidências"""
@@ -232,8 +282,17 @@ class RealNeuroSymbolicReasoning:
         else:
             confidence = 0.3
 
+        contradictions = self._find_contradictions(evidence)
+        conflict = bool(contradictions)
+
         # Synthesize answer
-        if evidence:
+        if conflict:
+            listed = "; ".join(f"{pair[0]} | {pair[1]}" for pair in contradictions)
+            answer = (
+                "Conflict/contradiction: retrieved memories disagree: " + listed
+            )
+            confidence = min(confidence, 0.4)
+        elif evidence:
             answer = f"Based on {len(evidence)} relevant memories: " + evidence[0]["content"]
         else:
             answer = "I don't have enough information to answer confidently."
@@ -242,7 +301,9 @@ class RealNeuroSymbolicReasoning:
             "answer": answer,
             "confidence": confidence,
             "evidence": evidence,
-            "memory_retrievals": len(evidence)
+            "memory_retrievals": len(evidence),
+            "conflict": conflict,
+            "contradictions": contradictions,
         }
 
 
