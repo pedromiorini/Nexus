@@ -7589,7 +7589,41 @@ class CentralRouter:
             return module.enrich_context(evidence)
 
         elif module_name == ModuleType.MCTS_PLANNER:
-            return module.plan(goal=prompt, max_iterations=200)
+            planning_goal = context.get("planning_goal")
+            goal = (
+                planning_goal
+                if isinstance(planning_goal, str) and planning_goal.strip()
+                else prompt
+            )
+            raw_iterations = context.get("mcts_iterations")
+            max_iterations = (
+                raw_iterations
+                if (
+                    not isinstance(raw_iterations, bool)
+                    and isinstance(raw_iterations, int)
+                    and raw_iterations > 0
+                )
+                else 200
+            )
+            possible_actions = context.get("possible_actions")
+            available_actions = None
+            if (
+                possible_actions is not None
+                and not isinstance(possible_actions, (str, bytes, bytearray))
+            ):
+                try:
+                    action_items = list(possible_actions)
+                except TypeError:
+                    action_items = []
+                if action_items:
+                    available_actions = [action[0] for action in action_items]
+            if available_actions is None:
+                return module.plan(goal=goal, max_iterations=max_iterations)
+            return module.plan(
+                goal=goal,
+                available_actions=available_actions,
+                max_iterations=max_iterations,
+            )
 
         elif module_name == ModuleType.WORLD_MODEL:
             actions = context.get("possible_actions", [["default_action"]])
