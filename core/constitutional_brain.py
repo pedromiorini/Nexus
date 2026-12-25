@@ -8239,6 +8239,7 @@ class HardwareSnapshot:
     gpu_percent: float  # 0-100 (se disponível)
     latency_ms: float  # Latência de operação
     bottleneck_detected: Optional[str]  # "cpu", "ram", "gpu", None
+    available: bool = True  # False quando psutil falta; fallback explícito
     
 @dataclass
 class ResourceAllocation:
@@ -8368,15 +8369,48 @@ class RealHardwareAwareSelfOptimization:
         except (ImportError, AttributeError, OSError, RuntimeError):
             return 0.0
         return 0.0
+
+    def _load_psutil(self):
+        """Importar psutil no momento da chamada; None se o módulo falta."""
+        try:
+            import psutil
+        except ImportError:
+            return None
+        if psutil is None:
+            return None
+        return psutil
+
+    def _store_hardware_snapshot(self, snapshot: HardwareSnapshot) -> HardwareSnapshot:
+        self.hardware_snapshots.append(snapshot)
+        self.current_snapshot = snapshot
+        if len(self.hardware_snapshots) > 100:
+            self.hardware_snapshots = self.hardware_snapshots[-100:]
+        return snapshot
+
+    def _unavailable_hardware_snapshot(self) -> HardwareSnapshot:
+        """Fallback explícito quando a telemetria psutil não está disponível."""
+        snapshot = HardwareSnapshot(
+            timestamp=time.time(),
+            cpu_percent=0.0,
+            ram_percent=0.0,
+            ram_available_mb=0.0,
+            gpu_percent=0.0,
+            latency_ms=0.0,
+            bottleneck_detected=None,
+            available=False,
+        )
+        return self._store_hardware_snapshot(snapshot)
     
     def monitor_hardware(self) -> HardwareSnapshot:
         """
         Monitorar hardware em tempo real (telemetria).
         
         Returns:
-            HardwareSnapshot com estado atual
+            HardwareSnapshot com estado atual. Sem psutil, available=False.
         """
-        import psutil
+        psutil = self._load_psutil()
+        if psutil is None:
+            return self._unavailable_hardware_snapshot()
         
         # CPU usage
         cpu_percent = psutil.cpu_percent(interval=0.1)
@@ -8402,17 +8436,11 @@ class RealHardwareAwareSelfOptimization:
             ram_available_mb=ram_available_mb,
             gpu_percent=gpu_percent,
             latency_ms=latency_ms,
-            bottleneck_detected=bottleneck
+            bottleneck_detected=bottleneck,
+            available=True,
         )
         
-        self.hardware_snapshots.append(snapshot)
-        self.current_snapshot = snapshot
-        
-        # Manter apenas últimos 100 snapshots
-        if len(self.hardware_snapshots) > 100:
-            self.hardware_snapshots = self.hardware_snapshots[-100:]
-        
-        return snapshot
+        return self._store_hardware_snapshot(snapshot)
     
     def _measure_latency(self) -> float:
         """Medir latência de operação (benchmark simples)"""
@@ -8513,6 +8541,9 @@ class RealHardwareAwareSelfOptimization:
         # Verificar se hardware permite
         if not self.current_snapshot:
             self.monitor_hardware()
+        
+        if self.current_snapshot is None or self.current_snapshot.available is False:
+            return None  # Telemetria indisponível; não criar clone
         
         if self.current_snapshot.cpu_percent > 70.0 or self.current_snapshot.ram_percent > 70.0:
             return None  # Hardware muito ocupado
@@ -8615,6 +8646,17 @@ class RealHardwareAwareSelfOptimization:
         # Monitorar hardware
         snapshot = self.monitor_hardware()
         
+        # Sem psutil: não alocar com snapshot de fallback.
+        if snapshot.available is False:
+            gains = {
+                "cpu_utilization": 0.0,
+                "ram_efficiency": 0.0,
+                "latency_reduction": 0.0,
+                "available": False,
+            }
+            self.optimization_gains = gains
+            return gains
+        
         # Alocar recursos dinamicamente
         self.allocate_resources_dynamically(snapshot)
         
@@ -8652,6 +8694,17 @@ class RealHardwareAwareSelfOptimization:
             self.monitor_hardware()
         
         snapshot = self.current_snapshot
+        
+        if snapshot.available is False:
+            return {
+                "available": False,
+                "in_homeostasis": False,
+                "cpu_status": "unavailable",
+                "ram_status": "unavailable",
+                "latency_status": "unavailable",
+                "bottleneck": None,
+                "active_clones": len(self.shadow_clones),
+            }
         
         return {
             "in_homeostasis": (
