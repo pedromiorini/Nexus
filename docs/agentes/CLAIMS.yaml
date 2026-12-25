@@ -1,12 +1,4 @@
 # Claims (leases): vivem só no branch do PR aberto; o último commit do PR remove o claim antes do merge (§9C.3, v3.4.2).
 # Dois claims ativos não podem cobrir o mesmo arquivo. Prazo máximo recomendado: 72 h.
 schema_version: 1
-claims:
-  - agente: grok-bot
-    tarefa: "A12 sinalizar contradicao quando memorias recuperadas se contradizem em RealNeuroSymbolicReasoning.reason"
-    arquivos:
-      - core/constitutional_brain.py
-      - test_reasoning_contradiction_contract.py
-      - docs/agentes/EVOLUCAO_2026-12-25_A12.md
-      - docs/agentes/CLAIMS.yaml
-    expira_em: "2026-12-28T12:00:00+00:00"
+claims: []
