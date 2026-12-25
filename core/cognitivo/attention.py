@@ -226,10 +226,10 @@ class AttentionalSpotlight:
     """
 
     def __init__(self, capacity: int = 3):
+        if isinstance(capacity, bool) or not isinstance(capacity, int) or capacity < 1:
+            raise ValueError("capacity deve ser inteiro >= 1")
         self.capacity = capacity  # Quantos itens podem estar em foco
         self.spotlight: List[StimulusItem] = []
-
-        # Histórico de focos
         self.focus_history: List[AttentionalFocus] = []
         self.current_focus: Optional[AttentionalFocus] = None
 
