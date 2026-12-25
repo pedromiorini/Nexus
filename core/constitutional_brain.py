@@ -7153,6 +7153,8 @@ class CentralRouter:
         if context:
             aggregated_data.update(context)
             aggregated_data["original_prompt"] = prompt
+        # context["memory"] do chamador não é memória recuperada.
+        aggregated_data.pop(ModuleType.MEMORY.value, None)
         
         _dbg(f"🔍 DEBUG v3.70: Executing {len(execution_plan.execution_stages)} stages")
 
@@ -7196,6 +7198,13 @@ class CentralRouter:
                 "reason": ethics_post["reason"],
             }
 
+        memory_retrieved = any(
+            result.module == ModuleType.MEMORY and result.success
+            for result in all_results
+        )
+        if not memory_retrieved:
+            aggregated_data[ModuleType.MEMORY.value] = []
+
         # ─── 7. AGREGAÇÃO ──────────────────────────────────────────────────
         final_result = self._aggregate_results(all_results, request_type, aggregated_data)
 
@@ -7205,6 +7214,9 @@ class CentralRouter:
         final_result["success"] = True
         final_result["degraded"] = bool(failed_modules)
         final_result["failed_modules"] = failed_modules
+        final_result["memory_provenance"] = (
+            "retrieved" if memory_retrieved else "unavailable"
+        )
         final_result["failed_modules_detail"] = self._failed_module_details(all_results)
         final_result["latency_ms"] = latency_ms
         final_result["modules_executed"] = [
