@@ -1,12 +1,4 @@
 # Claims (leases): vivem só no branch do PR aberto; o último commit do PR remove o claim antes do merge (§9C.3, v3.4.2).
 # Dois claims ativos não podem cobrir o mesmo arquivo. Prazo máximo recomendado: 72 h.
 schema_version: 1
-claims:
-  - agente: grok-bot
-    tarefa: A10 isolar context memory do chamador e registrar memory_provenance no CentralRouter
-    arquivos:
-      - core/constitutional_brain.py
-      - test_router_memory_provenance_contract.py
-      - docs/agentes/EVOLUCAO_2026-12-25_A10.md
-      - docs/agentes/CLAIMS.yaml
-    expira_em: "2026-12-28T06:00:00+00:00"
+claims: []
