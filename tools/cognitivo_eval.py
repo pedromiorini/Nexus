@@ -1066,7 +1066,7 @@ def eval_working_memory(criteria="v1"):
     ]
 
 
-AT_SOURCE_SHA = "96090684b99d2568ea61f040c5eed9bbf6de774f5bad9d781f60c2a566ea2378"
+AT_SOURCE_SHA = "7e41b69d04daf775f020c598a93369b81973e0af6ac6614e1ff8e3433cc109a6"
 AT_BEHAVIOR_SHA = "07877c7f811006b479729aa7faa7d6b82f824afc0d2bf2dc7514d059ce5f990b"
 _AT_NAMES = (
     "StimulusItem",
