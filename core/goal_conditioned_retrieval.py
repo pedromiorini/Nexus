@@ -146,6 +146,8 @@ class RealGoalConditionedRetrieval:
         Returns:
             Lista de memory_ids filtrados e ranqueados por relevância a goals
         """
+        if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k < 0:
+            raise ValueError("top_k deve ser inteiro >= 0")
         self.total_goal_gated_retrievals += 1
 
         # Calcular relevância de cada memória para objetivos atuais
@@ -255,6 +257,8 @@ class RealGoalConditionedRetrieval:
         Returns:
             Lista de memory_ids alinhados
         """
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit < 0:
+            raise ValueError("limit deve ser inteiro >= 0")
         if goal not in self.goal_memory_relevance:
             return []
 
