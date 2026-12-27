@@ -87,6 +87,8 @@ class RealSwarmIntelligence:
     """POST6: Swarm Intelligence - CONSOLIDADO"""
 
     def __init__(self, num_agents: int = 5):
+        if isinstance(num_agents, bool) or not isinstance(num_agents, int) or num_agents < 0:
+            raise ValueError("num_agents deve ser inteiro >= 0")
         self.agents = self._create_agents(num_agents)
         self.deliberations = 0
         self._consensus_total = 0.0
