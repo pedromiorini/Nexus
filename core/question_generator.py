@@ -1,6 +1,7 @@
 # NEXUS_EXTRACTED_CORE_MODULE
 """Geração de perguntas por curiosidade, extraída da fachada constitucional."""
 from dataclasses import dataclass
+import math
 import random
 import time
 import uuid
@@ -53,6 +54,10 @@ class QuestionGenerator:
         Returns:
             Pergunta gerada
         """
+        if isinstance(motivation, bool) or not isinstance(motivation, (int, float)):
+            raise ValueError("motivation deve ser um número finito em [0, 1]")
+        if not math.isfinite(motivation) or motivation < 0 or motivation > 1:
+            raise ValueError("motivation deve ser um número finito em [0, 1]")
         # Escolher tipo de pergunta (priorizar "what" e "why")
         question_type_weights = {
             "what": 0.3,
@@ -62,17 +67,14 @@ class QuestionGenerator:
             "where": 0.05,
             "who": 0.1,
         }
-
         # Weighted random choice
         question_type = random.choices(
             list(question_type_weights.keys()),
             weights=list(question_type_weights.values()),
         )[0]
-
         # Gerar texto da pergunta
         template = self.question_templates[question_type]
         question_text = template.format(topic=knowledge_gap)
-
         return Question(
             question_id=str(uuid.uuid4()),
             question_text=question_text,
@@ -87,10 +89,8 @@ class QuestionGenerator:
         # Perguntas de follow-up são geralmente "why" ou "how"
         followup_types = ["why", "how"]
         question_type = random.choice(followup_types)
-
         template = self.question_templates[question_type]
         question_text = template.format(topic=f"{topic} (follow-up)")
-
         return Question(
             question_id=str(uuid.uuid4()),
             question_text=question_text,

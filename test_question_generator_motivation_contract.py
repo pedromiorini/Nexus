@@ -70,14 +70,14 @@ class QuestionGeneratorMotivationContractTests(unittest.TestCase):
         self.assertIs(FacadeQuestionGenerator, QuestionGenerator)
 
     def test_valid_motivation_keeps_generated_question(self):
-        expected = {
-            0: 0,
-            1: 1,
-            0.0: 0.0,
-            1.0: 1.0,
-            0.37: 0.37,
-        }
-        for motivation, stored in expected.items():
+        expected = (
+            (0, 0),
+            (1, 1),
+            (0.0, 0.0),
+            (1.0, 1.0),
+            (0.37, 0.37),
+        )
+        for motivation, stored in expected:
             with self.subTest(motivation=motivation):
                 question, choose = _generate(motivation)
                 choose.assert_called_once()
