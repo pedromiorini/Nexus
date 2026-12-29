@@ -3,6 +3,7 @@
 The class remains re-exported by ``core.constitutional_brain`` for legacy callers.
 """
 # NEXUS_EXTRACTED_CORE_MODULE
+import math
 import sqlite3
 import sys
 import threading
@@ -10,7 +11,6 @@ import time
 import weakref
 from dataclasses import dataclass
 from typing import Dict, List, Optional
-
 import numpy as np
 
 __all__ = [
@@ -137,7 +137,6 @@ class RealHierarchicalMemory:
         cursor = self.conn.cursor()
         cursor.execute("SELECT memory_id, embedding FROM embeddings ORDER BY memory_id")
         rows = cursor.fetchall()
-
         if rows:
             embeddings = []
             for mem_id, emb_blob in rows:
@@ -153,17 +152,19 @@ class RealHierarchicalMemory:
     def store(self, content: str, memory_type: str = "short_term",
              importance: float = 0.5, metadata: Optional[Dict] = None) -> int:
         """Armazenar memória com embedding opcional"""
+        if isinstance(importance, bool) or not isinstance(importance, (int, float)):
+            raise ValueError("importance deve ser um número finito em [0, 1]")
+        if not math.isfinite(importance) or importance < 0 or importance > 1:
+            raise ValueError("importance deve ser um número finito em [0, 1]")
         # FIXED v3.67: Thread-safe with lock
         with self.db_lock:
             cursor = self.conn.cursor()
             ts = time.time()
-
             cursor.execute("""
                 INSERT INTO memories (content, timestamp, importance, memory_type, created_at)
                 VALUES (?, ?, ?, ?, ?)
             """, (content, ts, importance, memory_type, ts))
             memory_id = cursor.lastrowid
-
             # Criar embedding se modo semântico ativo
             if not self.fallback_mode and self.encoder:
                 try:
@@ -178,7 +179,6 @@ class RealHierarchicalMemory:
                     self.id_to_index[memory_id] = len(self.index_to_id) - 1
                 except Exception as e:
                     print(f"⚠️  Failed to create embedding for memory {memory_id}: {e}")
-
             self.conn.commit()
             return memory_id
 
