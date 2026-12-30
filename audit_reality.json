@@ -180,7 +180,7 @@
       },
       {
         "path": "core/goal_conditioned_retrieval.py",
-        "lines": 282,
+        "lines": 286,
         "classes": 3,
         "functions": 7
       },
