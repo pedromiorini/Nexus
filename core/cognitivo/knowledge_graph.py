@@ -355,17 +355,18 @@ class RealKnowledgeGraph:
                 "confidence": float
             }
         """
+        if isinstance(top_k, bool) or not isinstance(top_k, int):
+            raise TypeError("top_k must be an integer")
+        if top_k < 0:
+            raise ValueError("top_k must be non-negative")
         self.total_queries += 1
-
         # 1. Buscar em memória hierárquica (se disponível)
         memory_results = []
         if self.memory:
             memory_results = self.memory.retrieve(query, limit=top_k)
-
         # 2. Buscar entidades relevantes no grafo (keyword matching simples)
         keywords = query.lower().split()
         relevant_entities = []
-
         for entity_id, entity in self.entity_index.items():
             # Match em ID ou propriedades
             text = f"{entity_id} {entity.type} " + " ".join(
@@ -373,7 +374,6 @@ class RealKnowledgeGraph:
             )
             if any(kw in text.lower() for kw in keywords):
                 relevant_entities.append(entity)
-
         # Limitar a top_k
         relevant_entities = sorted(
             relevant_entities,
