@@ -13,6 +13,7 @@ import hashlib
 import json
 import re
 import sys
+from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -20,6 +21,18 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = Path("docs/agentes/schema/registro_agentes.schema.json")
+RFC3339_DATE_TIME = re.compile(
+    r"(?P<date>[0-9]{4}-[0-9]{2}-[0-9]{2})[Tt]"
+    r"(?P<time>(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9])"
+    r"(?:\.(?P<fraction>[0-9]+))?"
+    r"(?P<zone>[Zz]|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])"
+)
+
+
+@dataclass(frozen=True)
+class _ExactInstant:
+    utc_seconds: int
+    fraction: str
 
 
 def _load(path: Path) -> dict:
@@ -143,15 +156,48 @@ def overlaps(a: str, b: str) -> bool:
     return b.endswith("/**") and (a == pb or a.startswith(pb + "/"))
 
 
-def _parse_time(value: object) -> datetime:
-    when = value if isinstance(value, datetime) else datetime.fromisoformat(str(value))
-    return when if when.tzinfo else when.replace(tzinfo=timezone.utc)
+def _calendar_seconds(value: datetime) -> int:
+    days = value.date().toordinal() - date(1970, 1, 1).toordinal()
+    return days * 86_400 + value.hour * 3_600 + value.minute * 60 + value.second
 
 
-def validate(root: Path, registro: Path, claims_path: Path, now: datetime,
+def _instant_from_datetime(value: datetime) -> _ExactInstant:
+    offset = value.utcoffset()
+    if value.tzinfo is None or offset is None:
+        raise ValueError("timestamp deve conter fuso explícito")
+    offset_microseconds = (offset.days * 86_400 + offset.seconds) * 1_000_000 + offset.microseconds
+    total_microseconds = _calendar_seconds(value) * 1_000_000 + value.microsecond - offset_microseconds
+    utc_seconds, microseconds = divmod(total_microseconds, 1_000_000)
+    return _ExactInstant(utc_seconds, f"{microseconds:06d}".rstrip("0"))
+
+
+def _parse_time(value: object) -> _ExactInstant:
+    match = RFC3339_DATE_TIME.fullmatch(value) if isinstance(value, str) else None
+    if match is None:
+        raise ValueError("timestamp deve ser texto RFC 3339 com fuso explícito")
+    zone = match.group("zone")
+    normalized_zone = "+00:00" if zone in ("Z", "z") else zone
+    try:
+        when = datetime.fromisoformat(f"{match.group('date')}T{match.group('time')}{normalized_zone}")
+    except ValueError as exc:
+        raise ValueError("timestamp deve ser texto RFC 3339 válido com fuso explícito") from exc
+    instant = _instant_from_datetime(when)
+    fraction = (match.group("fraction") or "").rstrip("0")
+    return _ExactInstant(instant.utc_seconds, fraction)
+
+
+def _is_expired(expires_at: _ExactInstant, now: _ExactInstant) -> bool:
+    if expires_at.utc_seconds != now.utc_seconds:
+        return expires_at.utc_seconds < now.utc_seconds
+    precision = max(len(expires_at.fraction), len(now.fraction))
+    return expires_at.fraction.ljust(precision, "0") <= now.fraction.ljust(precision, "0")
+
+
+def validate(root: Path, registro: Path, claims_path: Path, now: datetime | _ExactInstant,
              expired_as_warning: bool = False) -> tuple[list[str], list[str]]:
     errors: list[str] = []
     warnings: list[str] = []
+    now_instant = now if isinstance(now, _ExactInstant) else _instant_from_datetime(now)
     reg = _load(root / registro)
     for key in _required(root, "raiz"):
         if key not in reg:
@@ -214,7 +260,12 @@ def validate(root: Path, registro: Path, claims_path: Path, now: datetime,
             continue
         if cl["agente"] not in ids:
             errors.append(f"{label}: agente não declarado no registro")
-        if _parse_time(cl["expira_em"]) <= now:
+        try:
+            expires_at = _parse_time(cl["expira_em"])
+        except ValueError:
+            errors.append(f"{label}: expira_em deve ser texto date-time RFC 3339 válido com fuso explícito")
+            continue
+        if _is_expired(expires_at, now_instant):
             (warnings if expired_as_warning else errors).append(f"{label}: claim expirado em {cl['expira_em']}")
             continue
         active.append((label, cl))
