@@ -4,10 +4,10 @@ Extração strangler: a implementação mantém a semântica existente;
 core.constitutional_brain reexporta os mesmos objetos públicos.
 """
 
+import math
 import time
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Set
-
 
 @dataclass
 class MentalState:
@@ -35,7 +35,6 @@ class BeliefUpdate:
     reason: str  # Por que a crença mudou
     confidence: float
     timestamp: float
-
 
 class BeliefTracker:
     """
@@ -77,18 +76,19 @@ class BeliefTracker:
             reason: Por que essa crença foi inferida
             confidence: Confiança na inferência
         """
+        if isinstance(confidence, bool) or not isinstance(confidence, (int, float)):
+            raise ValueError("confidence deve ser um número finito em [0, 1]")
+        if not math.isfinite(confidence) or confidence < 0 or confidence > 1:
+            raise ValueError("confidence deve ser um número finito em [0, 1]")
         if agent_id not in self.mental_states:
             self.register_agent(agent_id)
 
         state = self.mental_states[agent_id]
         old_value = state.beliefs.get(belief_key, None)
-
-        # Atualizar crença
         state.beliefs[belief_key] = value
         state.confidence = (state.confidence + confidence) / 2  # Média móvel
         state.last_updated = time.time()
 
-        # Registrar update
         self.belief_updates.append(BeliefUpdate(
             agent_id=agent_id,
             belief_key=belief_key,
