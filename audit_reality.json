@@ -102,9 +102,9 @@
       },
       {
         "path": "core/cognitivo/knowledge_graph.py",
-        "lines": 506,
+        "lines": 518,
         "classes": 4,
-        "functions": 17
+        "functions": 18
       },
       {
         "path": "core/cognitivo/mcts_planner.py",
