@@ -1,5 +1,6 @@
 """Grafo de conhecimento extraído de core/constitutional_brain.py."""
 from collections import defaultdict
+import math
 import re
 import time
 from dataclasses import dataclass
@@ -42,6 +43,15 @@ class QueryResult:
     context: str            # Contexto RAG combinado
     confidence: float
     hops: int               # Número de saltos usados
+
+
+def _require_confidence(confidence):
+    if isinstance(confidence, bool) or not isinstance(confidence, (int, float)):
+        raise ValueError("confidence deve ser um número finito")
+    if not math.isfinite(confidence):
+        raise ValueError("confidence deve ser um número finito")
+    if not 0.0 <= confidence <= 1.0:
+        raise ValueError("confidence deve estar em [0, 1]")
 
 
 class RealKnowledgeGraph:
@@ -106,6 +116,7 @@ class RealKnowledgeGraph:
                    properties: Optional[Dict] = None,
                    confidence: float = 0.9) -> Entity:
         """Adicionar entidade ao grafo."""
+        _require_confidence(confidence)
         previous = self.entity_index.get(entity_id)
         entity = Entity(
             id=entity_id,
@@ -145,6 +156,7 @@ class RealKnowledgeGraph:
         Com ``temporal_store`` injetado, o fato entra no livro-razão antes de
         qualquer mutação do grafo. Sem store, o caminho é o legado.
         """
+        _require_confidence(confidence)
         if self.temporal_store is not None:
             self.temporal_store.assert_fact(
                 source_id,

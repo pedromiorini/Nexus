@@ -27,6 +27,7 @@ Hipóteses:
 """
 from __future__ import annotations
 
+import re
 import unittest
 from decimal import Decimal
 
@@ -39,6 +40,8 @@ from core.temporal_facts import TemporalFactStore
 
 _FINITE = "confidence deve ser um número finito"
 _RANGE = "confidence deve estar em [0, 1]"
+_FINITE_RE = re.escape(_FINITE)
+_RANGE_RE = re.escape(_RANGE)
 _BAD_FINITE = (
     True,
     False,
@@ -151,14 +154,14 @@ class KnowledgeGraphConfidenceContractTests(unittest.TestCase):
         for bad in _BAD_FINITE:
             with self.subTest(confidence=repr(bad)):
                 graph = _graph()
-                with self.assertRaisesRegex(ValueError, _FINITE):
+                with self.assertRaisesRegex(ValueError, _FINITE_RE):
                     graph.add_entity("a", "t", confidence=bad)
                 self.assertEqual(graph.entity_index, {})
                 self.assertEqual(graph.total_entities, 0)
         for bad in _BAD_RANGE:
             with self.subTest(confidence=repr(bad)):
                 graph = _graph()
-                with self.assertRaisesRegex(ValueError, _RANGE):
+                with self.assertRaisesRegex(ValueError, _RANGE_RE):
                     graph.add_entity("a", "t", confidence=bad)
                 self.assertEqual(graph.entity_index, {})
                 self.assertEqual(graph.total_entities, 0)
@@ -167,7 +170,7 @@ class KnowledgeGraphConfidenceContractTests(unittest.TestCase):
         for bad in _BAD_FINITE:
             with self.subTest(confidence=repr(bad)):
                 graph = _graph()
-                with self.assertRaisesRegex(ValueError, _FINITE):
+                with self.assertRaisesRegex(ValueError, _FINITE_RE):
                     graph.add_relation("s", "p", "o", confidence=bad)
                 self.assertEqual(graph.entity_index, {})
                 self.assertEqual(graph.relation_index, {})
@@ -176,7 +179,7 @@ class KnowledgeGraphConfidenceContractTests(unittest.TestCase):
         for bad in _BAD_RANGE:
             with self.subTest(confidence=repr(bad)):
                 graph = _graph()
-                with self.assertRaisesRegex(ValueError, _RANGE):
+                with self.assertRaisesRegex(ValueError, _RANGE_RE):
                     graph.add_relation("s", "p", "o", confidence=bad)
                 self.assertEqual(graph.entity_index, {})
                 self.assertEqual(graph.total_relations, 0)
@@ -184,13 +187,13 @@ class KnowledgeGraphConfidenceContractTests(unittest.TestCase):
     def test_invalid_overwrite_preserves_previous_entity(self):
         graph = _graph()
         original = graph.add_entity("n1", "person", confidence=0.9)
-        with self.assertRaisesRegex(ValueError, _FINITE):
+        with self.assertRaisesRegex(ValueError, _FINITE_RE):
             graph.add_entity("n1", "project", confidence=True)
         self.assertIs(graph.entity_index["n1"], original)
         self.assertEqual(original.type, "person")
         self.assertEqual(original.confidence, 0.9)
         self.assertEqual(graph.total_entities, 1)
-        with self.assertRaisesRegex(ValueError, _RANGE):
+        with self.assertRaisesRegex(ValueError, _RANGE_RE):
             graph.add_entity("n1", "project", confidence=1.1)
         self.assertEqual(graph.find_entity("n1").type, "person")
         self.assertEqual(graph.find_entity("n1").confidence, 0.9)
@@ -215,7 +218,7 @@ class KnowledgeGraphConfidenceContractTests(unittest.TestCase):
     def test_generated_out_of_range_confidence_is_rejected(self, confidence):
         assume(confidence < 0.0 or confidence > 1.0)
         graph = _graph()
-        with self.assertRaisesRegex(ValueError, _RANGE):
+        with self.assertRaisesRegex(ValueError, _RANGE_RE):
             graph.add_entity("a", "t", confidence=confidence)
         self.assertEqual(graph.entity_index, {})
         self.assertEqual(graph.total_entities, 0)
