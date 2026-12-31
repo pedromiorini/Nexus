@@ -83,3 +83,71 @@ PYTHONPATH=. NEXUS_AUDIT_DB=/tmp/nexus_audit_red.sqlite3 LC_ALL=C \
 - **N6.** Hypothesis: floats finitos fora de `[0, 1]` em `add_entity` são recusados com a mensagem de intervalo, sem gravar.
 
 No RED, C1–C6, C8 e C9 devem passar e N1–N4 e N6 devem falhar. N5 e C7 são controles da base. C7 só se reexecuta depois da guarda. Qualquer C que falhe no GREEN, ou qualquer N (exceto o controle N5, que já passa na base) que continue falhando no GREEN, interrompe a rodada.
+
+## Resultados
+
+Os critérios C/N acima não foram alterados depois da medição.
+
+Python 3.11.18 em `/tmp/nexus-ci`. Ruff 0.17.6, Bandit 1.9.4, Coverage 7.17.5, Hypothesis 6.170.17, NumPy 2.4.6. `PYTHONPATH=.`. `NEXUS_AUDIT_DB` fora do repo. `LC_ALL=C`.
+
+RED, produção ainda a de `5ed0741` (commit `f18f223`, sem a guarda):
+
+```sh
+PYTHONPATH=. NEXUS_AUDIT_DB=/tmp/nexus_audit_red.sqlite3 LC_ALL=C \
+  /tmp/nexus-ci/bin/python -m unittest -v test_knowledge_graph_confidence_contract.py
+```
+
+Saída 1. `Ran 14 tests in 0.121s`. `FAILED (failures=32)`. C1–C6, C8 e C9 passaram. N5 passou. As 12 falhas de N1, as 3 de N2, as 15 de N3, a de N4 e a de N6 são `ValueError not raised`.
+
+A primeira execução GREEN (`c9b8a2d` ainda não commitado) levantou o `ValueError` pré-registrado, mas `assertRaisesRegex` tratou `[0, 1]` como classe de caracteres. Isso não alterou o critério N2/N3/N4/N6: a mensagem observada era exatamente `"confidence deve estar em [0, 1]"`. O matcher passou a usar `re.escape` da mesma mensagem. Com a produção da base e o matcher escapado, o RED repetiu saída 1 e `FAILED (failures=32)`.
+
+GREEN, o mesmo comando depois da guarda (commit `c9b8a2d`): `Ran 14 tests in 0.130s`, saída 0, `OK`. C7: os seis contratos existentes de grafo passaram 45/45, saída 0. N1–N6 passaram. Os critérios C/N não foram ajustados.
+
+### Critérios
+
+| id | RED | GREEN |
+|---|---|---|
+| C1 | passou | passou |
+| C2 | passou | passou |
+| C3 | passou | passou |
+| C4 | passou | passou |
+| C5 | passou | passou |
+| C6 | passou | passou |
+| C7 | controle da base (não reexecutado no RED isolado) | passou 45/45 |
+| C8 | passou | passou |
+| C9 | passou | passou |
+| N1 | falhou (12× `ValueError not raised`) | passou |
+| N2 | falhou (3× `ValueError not raised`) | passou |
+| N3 | falhou (15× `ValueError not raised`) | passou |
+| N4 | falhou (`ValueError not raised`) | passou |
+| N5 | passou | passou |
+| N6 | falhou (`ValueError not raised`) | passou |
+
+H1, H2 e H3 foram falsificadas no RED. H4 sobreviveu no controle, antes e depois.
+
+## Gates neste ambiente
+
+- Ruff `check core vita tools test_*.py benchmarks/nexus_pomdp_benchmark_v2.py`: saída 0. `compileall -q` dos mesmos caminhos: saída 0. `git diff --check`: saída 0.
+- Suíte `python -m unittest discover -p 'test_*.py'` na base `5ed0741`: `Ran 2264 tests in 135.823s`, `OK (expected failures=5)`, saída 0.
+- Suíte no branch depois da guarda, `coverage run --branch -m unittest discover -p 'test_*.py'`: `Ran 2278 tests in 347.616s`, `OK (expected failures=5)`, saída 0. `coverage run --append --branch core/constitutional_brain.py`: saída 0. JSON integrado: `result=passed`, `skipped=["0"]`, listas `missing`/`unexpected`/`conflicting`/`duplicates` vazias.
+- Pisos da mesma execução, todos saída 0: total 88%; fila 97%; VRAM 95%; temporal 92%; Vita 81%; núcleo 76%; `core/cognitivo/*` 98%. `core/cognitivo/knowledge_graph.py` 98% (239 statements, 2 miss).
+- `python tools/test_summary.py --output /tmp/test-summary.json`: `executed 2278`, `passed 2278`, `failed 0`, `skipped 0`, `result=passed`, saída 0.
+- `reality_audit.py`: saída 0. Relatórios regenerados: `knowledge_graph.py` passou de 506 para 518 linhas e de 17 para 18 funções; extraídos de 12609 para 12621.
+- Bandit na `main` `5ed0741`, `bandit -q -r core vita tools -f json`: 140 LOW, 0 MEDIUM, 0 HIGH, 0 erros. No branch, `bandit -q -r core vita tools -b /tmp/bandit-base.json -f json`: 0 achados novos, saída 0. Varredura completa no branch: 140 LOW, 0 MEDIUM, 0 HIGH. Comparação de `(arquivo, linha, test_id, severidade, texto)`: `only_branch=[]`, `only_base=[]`. `security_triage.py ... SECURITY_TRIAGE.md --check`: saída 0. `embedded_assert_audit.py /tmp/bandit-branch.json core/constitutional_brain.py`: `ok` true, saída 0.
+- `targeted_mutation.py`: `declared 102, applicable 102, killed 102, survived 0, not_applied 0`, score 100, saída 0. Nenhum mutante cita a guarda nova de `confidence`. Nenhum mutante novo foi acrescentado.
+- `bash tools/agente/predeleg.sh HEAD origin/main` depois da guarda, com HEAD em `c9b8a2d`, saiu 0 (`OK: sem conflito`). `validar_registro.py --expirados aviso` saiu 0, só os dois avisos de versão 3.4.1. `PY=/tmp/nexus-ci/bin/python bash tools/agente/claims_contrato.sh .` com o claim saiu 0: `OK: 1 claim(s) ativo(s), nenhum contrato de lista vazia`.
+- `bash tools/agente/replay/run_replay.sh` não rodou: esta rodada não alterou scripts de guarda nem skills.
+
+## Limitações
+
+- A guarda vale só para `confidence` em `add_entity` e `add_relation`. `valid_from`, `source`, ids e propriedades continuam sem essa validação no caminho sem store; com store, `TemporalFactStore` já recusa vários desses campos.
+- Subclasse de `int` em `{0, 1}` continua aceita e o valor gravado permanece a instância recebida. `numpy.float64` finito em `[0, 1]` também é aceito, porque é subclasse de `float`. `numpy.int64` é recusado.
+- `0` e `1` continuam gravados como `int` quando recebidos assim.
+- Entidades e relações já gravadas com confidence inválido não são revalidadas na leitura, em `rag_query` nem em `get_statistics`.
+- `max_hops` de `multihop_query` ficou fora deste item.
+
+## Não verificado
+
+Python 3.12 e 3.13 locais, actionlint, zizmor e o CI hospedado deste head. A demo `python core/constitutional_brain.py` não foi executada isoladamente além do append de coverage; o banner dela não seria evidência de capacidade. Mutação dirigida da guarda nova. `tools/cognitivo_mutation.py` não foi reexecutado neste ambiente. A atestação `state_consistency_audit.py` não foi reproduzida no formato do job. PRs #38–#50 e #60 não foram comentadas, rebaseadas nem tiveram branches apagadas. Nenhum verificador desta sessão falhou depois da guarda; `docs/agentes/LICOES_APRENDIDAS.md` não recebeu entrada nova. `bash tools/agente/artefatos_drift.sh .`, `claims_contrato.sh` e `claim_saida.sh . grok-bot` no head entregue ficam medidos no relatório da entrega, depois deste commit.
+
+`docs/agentes/CLAIMS.yaml` ganhou um claim de `grok-bot` no primeiro commit (`expira_em: 2027-01-03T18:00:00+00:00`; arquivos `core/cognitivo/knowledge_graph.py`, `test_knowledge_graph_confidence_contract.py`, este handoff e `docs/agentes/CLAIMS.yaml`). Este commit devolve `claims: []` (§9C.3). Esta rodada não marca o PR como pronto e não mescla.
