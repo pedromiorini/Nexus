@@ -83,4 +83,63 @@ No RED, C1–C6 devem passar e N1–N3 devem falhar. N4 e C7 são controles da b
 
 ## Resultados
 
-Ainda não medidos: o RED e o GREEN vêm depois deste pré-registro.
+Os critérios C/N acima não foram alterados depois da medição.
+
+Python 3.11.18 em `/tmp/nexus-ci` (`uv python install 3.11`; `uv pip install --python /tmp/nexus-ci/bin/python --require-hashes -r requirements-ci.lock`). Ruff 0.17.6, Bandit 1.9.4, Coverage 7.17.5, Hypothesis 6.170.17, NumPy 2.4.6. `PYTHONPATH=.`. `NEXUS_AUDIT_DB` fora do repo. `LC_ALL=C`.
+
+RED, produção ainda a de `f9219e6` (commit `e51ae3c`, sem a guarda):
+
+```sh
+PYTHONPATH=. NEXUS_AUDIT_DB=/tmp/nexus_audit_red.sqlite3 LC_ALL=C \
+  /tmp/nexus-ci/bin/python -m unittest -v test_narrative_chapter_times_contract.py
+```
+
+Saída 1. `Ran 10 tests in 0.480s`. `FAILED (failures=27)`. C1–C6 passaram: `test_facade_reexports_the_same_layer_class`, `test_extraction_cases_keep_measured_chapter`, `test_valid_ordered_times_keep_stored_period`, `test_int_subclass_ordered_times_still_construct`, `test_numpy_float64_finite_ordered_times_still_construct` e `test_generated_ordered_finite_times_are_kept`. N4 passou. As 24 falhas de N1, as 2 de N2 e a de N3 são `ValueError not raised`.
+
+GREEN, o mesmo comando depois da guarda (commit `0b3574b`): `Ran 10 tests in 0.066s`, saída 0, `OK`. C7: `test_narrative_coherence_extraction_contract.py` passou 18/18, saída 0. C8: `wc -l` = 374; AST 3 classes e 11 funções; `python tools/reality_audit.py` e `git diff --exit-code -- AUDIT_REALITY_REPORT.md audit_reality.json` saíram 0. N1–N4 passaram. O contrato novo não foi ajustado depois do GREEN.
+
+### Critérios
+
+| id | RED | GREEN |
+|---|---|---|
+| C1 | passou | passou |
+| C2 | passou | passou |
+| C3 | passou | passou |
+| C4 | passou | passou |
+| C5 | passou | passou |
+| C6 | passou | passou |
+| C7 | controle da base (não reexecutado no RED isolado) | passou 18/18 |
+| C8 | n/a (mede-se depois da guarda) | passou (374/3/11; relatórios sem diff) |
+| N1 | falhou (24× `ValueError not raised`) | passou |
+| N2 | falhou (2× `ValueError not raised`) | passou |
+| N3 | falhou (`ValueError not raised`) | passou |
+| N4 | passou | passou |
+
+H1, H2 e H3 foram falsificadas no RED. H4 sobreviveu no controle, antes e depois.
+
+## Gates neste ambiente
+
+- Ruff `check core vita tools test_*.py benchmarks/nexus_pomdp_benchmark_v2.py`: saída 0. `compileall -q` dos mesmos caminhos: saída 0. `git diff --check`: saída 0.
+- Suíte `python -m unittest discover -p 'test_*.py'` na base `f9219e6`: `Ran 2246 tests in 129.200s`, `OK (expected failures=5)`, saída 0.
+- Suíte no branch depois da guarda, `coverage run --branch -m unittest discover -p 'test_*.py'`: `Ran 2256 tests in 329.540s`, `OK (expected failures=5)`, saída 0. `coverage run --append --branch core/constitutional_brain.py`: saída 0. JSON integrado: `result=passed`, `skipped=["0"]`, listas `missing`/`unexpected`/`conflicting`/`duplicates` vazias.
+- Pisos da mesma execução, todos saída 0: total 88%; fila 97%; VRAM 95%; temporal 92%; Vita 81%; núcleo 76%; `core/cognitivo/*` 98%. `core/cognitivo/narrative_coherence.py` 99% (156 statements, 0 miss).
+- `python tools/test_summary.py --output /tmp/test-summary.json`: `executed 2256`, `passed 2256`, `failed 0`, `skipped 0`, `result=passed`, saída 0.
+- `reality_audit.py`: saída 0. Os relatórios versionados ficaram sem diff. `narrative_coherence.py` permanece com 374 linhas, 3 classes e 11 funções.
+- Bandit na `main` `f9219e6`, `bandit -q -r core vita tools -f json -o /tmp/base.json` com caminhos relativos: 140 LOW, 0 MEDIUM, 0 HIGH, 0 erros. No branch, `bandit -q -r core vita tools -b /tmp/base.json -f json`: 0 achados novos, saída 0. Varredura completa no branch: 140 LOW, 0 MEDIUM, 0 HIGH. Comparação independente de `(arquivo, linha, test_id, severidade, texto)`: `only_branch=[]`, `only_base=[]`. `security_triage.py ... SECURITY_TRIAGE.md --check`: saída 0. `embedded_assert_audit.py /tmp/bandit-branch.json core/constitutional_brain.py`: `ok` true, saída 0.
+- `targeted_mutation.py`: `declared 102, applicable 102, killed 102, survived 0, not_applied 0`, score 100, saída 0. Nenhum mutante cita a guarda nova de tempos. Nenhum mutante novo foi acrescentado.
+- `bash tools/agente/predeleg.sh HEAD origin/main` depois da guarda, com HEAD em `0b3574b`, saiu 0 (`OK: sem conflito`). `validar_registro.py --expirados aviso` saiu 0, só os dois avisos de versão 3.4.1. `PY=/tmp/nexus-ci/bin/python bash tools/agente/claims_contrato.sh .` com o claim saiu 0: `OK: 1 claim(s) ativo(s), nenhum contrato de lista vazia`.
+- `bash tools/agente/replay/run_replay.sh` não rodou: esta rodada não alterou scripts de guarda nem skills.
+
+## Limitações
+
+- A guarda vale só para `start_time` e `end_time` em `construct_life_chapter`. `title` e `memory_ids` continuam sem essa validação; `memory_ids=None` segue `TypeError`.
+- Subclasse de `int` ordenada continua aceita. `numpy.float64` finito com `start <= end` também é aceito, porque é subclasse de `float`. `numpy.int64` é recusado.
+- Timestamps negativos continuam válidos quando `start_time <= end_time`. Não há teto de magnitude.
+- Período pontual (`start_time == end_time`) continua válido.
+- Capítulos já gravados com tempos inválidos não são revalidados na leitura nem em `construct_identity_narrative`.
+
+## Não verificado
+
+Python 3.12 e 3.13 locais, actionlint, zizmor e o CI hospedado deste head. A demo `python core/constitutional_brain.py` não foi executada isoladamente além do append de coverage; o banner dela não seria evidência de capacidade. Mutação dirigida da guarda nova. `tools/cognitivo_mutation.py` não foi reexecutado neste ambiente. A atestação `state_consistency_audit.py` não foi reproduzida no formato do job. A PR #301 e as PRs #38–#50 e #60 não foram comentadas, rebaseadas nem tiveram branches apagadas. Nenhum verificador desta sessão falhou depois da guarda; `docs/agentes/LICOES_APRENDIDAS.md` não recebeu entrada nova. `bash tools/agente/artefatos_drift.sh .`, `claims_contrato.sh` e `claim_saida.sh . grok-bot` no head entregue ficam medidos no relatório da entrega, depois deste commit.
+
+`docs/agentes/CLAIMS.yaml` ganhou um claim de `grok-bot` no primeiro commit (`expira_em: 2027-01-03T18:00:00+00:00`; arquivos `core/cognitivo/narrative_coherence.py`, `test_narrative_chapter_times_contract.py`, este handoff e `docs/agentes/CLAIMS.yaml`). Este commit devolve `claims: []` (§9C.3). Esta rodada não marca o PR como pronto e não mescla.
