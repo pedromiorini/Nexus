@@ -4,6 +4,7 @@ Extracted from ``core.constitutional_brain`` with its legacy public/pickle path
 kept available by the facade.
 """
 from dataclasses import dataclass
+import math
 import time
 import uuid
 from typing import Any, Dict, List, Optional, Tuple
@@ -34,14 +35,11 @@ class LifeChapter:
     central_theme: str
     emotional_tone: str
     identity_impact: float
-    
 class RealNarrativeCoherenceLayer:
     """
     POST57: Narrative Coherence Layer — REAL Life Story Construction
-    
     Narrativa Coerente de Identidade = construção de história de vida coerente.
     "We are the stories we tell" - McAdams (2001)
-    
     Princípios Centrais:
     - Self-defining memories formam narrativa de identidade
     - Life story organizada em capítulos temáticos
@@ -49,20 +47,17 @@ class RealNarrativeCoherenceLayer:
     - Thematic coherence: temas consistentes
     - Causal coherence: relações causais entre eventos
     - Identity integration: narrativa coesa do self
-    
     Componentes:
     - Self-Defining Memory Detection: Identifica memórias definidoras
     - Life Chapter Construction: Organiza em capítulos
     - Thematic Extraction: Extrai temas recorrentes
     - Temporal Structuring: Estrutura temporalmente
     - Coherence Evaluation: Avalia coerência narrativa
-    
     Multiplica:
     • × POST1 (Memory): Organiza memórias em narrativa
     • × POST56 (EmotionalWeighting): Usa memórias emocionais
     • × POST17 (Consciousness): Consciência narrativa do self
     • × POST31 (EpisodicFuture): Projeta narrativa futura
-    
     Baseado em:
     - McAdams' Life Story Theory (2001)
     - Habermas & Bluck's Life Narrative (2000)
@@ -213,6 +208,11 @@ class RealNarrativeCoherenceLayer:
         Returns:
             LifeChapter criado
         """
+        for bound in (start_time, end_time):
+            if isinstance(bound, bool) or not isinstance(bound, (int, float)) or not math.isfinite(bound):
+                raise ValueError("start_time e end_time devem ser números finitos")
+        if start_time > end_time:
+            raise ValueError("start_time deve ser <= end_time")
         # Identificar tema central
         chapter_themes = []
         for mem_id in memory_ids:
