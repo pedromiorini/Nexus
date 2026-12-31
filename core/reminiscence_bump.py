@@ -1,6 +1,7 @@
 """POST 59 reminiscence-bump types and clustering, extracted from the legacy core."""
 
 from dataclasses import dataclass
+import math
 import uuid
 from typing import Dict, List, Optional, Tuple
 
@@ -188,6 +189,10 @@ class RealReminiscenceBumpClustering:
         Returns:
             Dicionário period_name -> memory_ids
         """
+        if isinstance(window_size, bool) or not isinstance(window_size, (int, float)):
+            raise ValueError("window_size deve ser um número finito >= 0")
+        if not math.isfinite(window_size) or window_size < 0:
+            raise ValueError("window_size deve ser um número finito >= 0")
         if not all_memories:
             return {}
 
