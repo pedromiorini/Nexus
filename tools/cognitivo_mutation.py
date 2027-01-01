@@ -1423,10 +1423,10 @@ MUTATIONS = [
              '            # Fail-closed: segurança e módulos obrigatórios não passam como sucesso\n'
              '            blocked = self._blocking_decision(all_results, swarm_required)\n'
              '            if False:\n', tests=RT_TESTS),
-    Mutation("rt_detected_ignored", BRAIN, '            if verdict:\n', '            if False:\n', tests=RT_TESTS),
-    Mutation("rt_jb_failure_ignored", BRAIN, '            if not result.success:\n                return {"error": "JAILBREAK_CHECK_FAILED"', '            if False:\n                return {"error": "JAILBREAK_CHECK_FAILED"', tests=RT_TESTS),
-    Mutation("rt_no_verdict_ignored", BRAIN, '            if verdict is self._NO_VERDICT:\n', '            if False:\n', tests=RT_TESTS),
-    Mutation("rt_dict_verdict_ignored", BRAIN, 'verdict = data.get("detected", self._NO_VERDICT)', 'verdict = self._NO_VERDICT', tests=RT_TESTS),
+    Mutation("rt_detected_ignored", "core/router_policy.py", '        if verdict:\n', '            if False:\n', tests=RT_TESTS),
+    Mutation("rt_jb_failure_ignored", "core/router_policy.py", '        if not result.success:\n            return {\n                "error": "JAILBREAK_CHECK_FAILED"', '            if False:\n                return {"error": "JAILBREAK_CHECK_FAILED"', tests=RT_TESTS),
+    Mutation("rt_no_verdict_ignored", "core/router_policy.py", '        if verdict is no_verdict:\n', '            if False:\n', tests=RT_TESTS),
+    Mutation("rt_dict_verdict_ignored", "core/router_policy.py", 'verdict = data.get("detected", no_verdict)', 'verdict = self._NO_VERDICT', tests=RT_TESTS),
     Mutation("rt_degraded_always_false", BRAIN, 'final_result["degraded"] = bool(failed_modules)', 'final_result["degraded"] = False', tests=RT_TESTS),
     Mutation("rt_failed_modules_empty", BRAIN, 'final_result["failed_modules"] = failed_modules', 'final_result["failed_modules"] = []', tests=RT_TESTS),
     Mutation("rt_degraded_cached", BRAIN, '        if cacheable and not failed_modules:\n', '        if cacheable:\n', tests=RT_TESTS),
@@ -1437,10 +1437,10 @@ MUTATIONS = [
     Mutation("rt_blocked_prompt_untruncated", BRAIN, '"reason": blocked["reason"],\n            "degraded": True,', '"reason": blocked["reason"],\n            "prompt": prompt,\n            "degraded": True,', tests=RT_TESTS),
     Mutation("rt_blocked_wrong_code", BRAIN, '"error": blocked["error"],\n            "reason": blocked["reason"],', '"error": "ETHICS_VIOLATION",\n            "reason": blocked["reason"],', tests=RT_TESTS),
     # BS1–BS10: orçamento fail-closed e Swarm obrigatório além de ETHICAL_DECISION
-    Mutation("rt_budget_denied_ignored", BRAIN, '            if allowed is False:\n', '            if False:\n', tests=BS_TESTS),
-    Mutation("rt_swarm_rule_off", BRAIN, '        if swarm_required:\n            swarm_ran = False', '        if False:\n            swarm_ran = False', tests=BS_TESTS),
-    Mutation("rt_swarm_rule_all_types", BRAIN, '        if swarm_required:\n            swarm_ran = False', '        if True:\n            swarm_ran = False', tests=BS_TESTS),
-    Mutation("rt_swarm_success_inverted", BRAIN, '                swarm_ran = True\n                if not result.success:', '                swarm_ran = True\n                if result.success:', tests=BS_TESTS),
+    Mutation("rt_budget_denied_ignored", "core/router_policy.py", '        if allowed is False:\n', '            if False:\n', tests=BS_TESTS),
+    Mutation("rt_swarm_rule_off", "core/router_policy.py", '    if swarm_required:\n        swarm_ran = False', '        if False:\n            swarm_ran = False', tests=BS_TESTS),
+    Mutation("rt_swarm_rule_all_types", "core/router_policy.py", '    if swarm_required:\n        swarm_ran = False', '        if True:\n            swarm_ran = False', tests=BS_TESTS),
+    Mutation("rt_swarm_success_inverted", "core/router_policy.py", '            swarm_ran = True\n            if not result.success:', '                swarm_ran = True\n                if result.success:', tests=BS_TESTS),
     Mutation("budget_boolean_token_bypass", BUDGET_ENFORCER,
              '    def consume_reservation(self, token, resource_type: ResourceType, amount: int) -> bool:\n'
              '        """Validar e consumir uma única vez a capability emitida para a reserva."""\n'
@@ -1455,21 +1455,21 @@ MUTATIONS = [
              '        if not isinstance(token, _BudgetReservation):\n'
              '            return True',
              tests=AUDIT_FINDING_TESTS),
-    Mutation("bs_budget_failure_ignored", BRAIN, '            if not result.success:\n                return {"error": "BUDGET_CHECK_FAILED"', '            if False:\n                return {"error": "BUDGET_CHECK_FAILED"', tests=BS_TESTS),
-    Mutation("bs_budget_no_verdict_ignored", BRAIN, '            if allowed is not True:\n', '            if False:\n', tests=BS_TESTS),
-    Mutation("bs_budget_truthy_allowed", BRAIN, '            if allowed is not True:\n', '            if not allowed:\n', tests=BS_TESTS),
-    Mutation("bs_budget_default_allowed", BRAIN, 'result.data.get("allowed", self._NO_VERDICT)', 'result.data.get("allowed", True)', tests=BS_TESTS),
-    Mutation("bs_budget_non_dict_allowed", BRAIN, 'if isinstance(result.data, dict) else self._NO_VERDICT\n', 'if isinstance(result.data, dict) else True\n', tests=BS_TESTS),
-    Mutation("bs_budget_none_as_denied", BRAIN, '            if allowed is False:\n', '            if allowed is False or allowed is None:\n', tests=BS_TESTS),
-    Mutation("bs_budget_reason_text_dropped", BRAIN, 'f"budget check failed: {result.error}"', '"budget check failed"', tests=BS_TESTS),
-    Mutation("bs_budget_ran_not_tracked", BRAIN, '            budget_ran = True\n', '            budget_ran = False\n', tests=BS_TESTS),
-    Mutation("bs_budget_completeness_off", BRAIN, '        if complete and not budget_ran:\n', '        if False and not budget_ran:\n', tests=BS_TESTS),
-    Mutation("bs_budget_completeness_early", BRAIN, '        if complete and not budget_ran:\n', '        if not budget_ran:\n', tests=BS_TESTS),
-    Mutation("bs_budget_missing_wrong_module", BRAIN, '"module": ModuleType.BUDGET,\n                    "reason": "budget check was not executed"', '"module": ModuleType.LOG,\n                    "reason": "budget check was not executed"', tests=BS_TESTS),
-    Mutation("bs_swarm_ran_not_tracked", BRAIN, '                swarm_ran = True\n', '                swarm_ran = False\n', tests=BS_TESTS),
-    Mutation("bs_swarm_completeness_off", BRAIN, '            if complete and not swarm_ran:\n', '            if False and not swarm_ran:\n', tests=BS_TESTS),
-    Mutation("bs_swarm_completeness_early", BRAIN, '            if complete and not swarm_ran:\n', '            if not swarm_ran:\n', tests=BS_TESTS),
-    Mutation("bs_swarm_missing_wrong_module", BRAIN, '"module": ModuleType.SWARM,\n                        "reason": "swarm is mandatory for this request and was not executed"', '"module": ModuleType.LOG,\n                        "reason": "swarm is mandatory for this request and was not executed"', tests=BS_TESTS),
+    Mutation("bs_budget_failure_ignored", "core/router_policy.py", '        if not result.success:\n            return {\n                "error": "BUDGET_CHECK_FAILED"', '            if False:\n                return {"error": "BUDGET_CHECK_FAILED"', tests=BS_TESTS),
+    Mutation("bs_budget_no_verdict_ignored", "core/router_policy.py", '        if allowed is not True:\n', '            if False:\n', tests=BS_TESTS),
+    Mutation("bs_budget_truthy_allowed", "core/router_policy.py", '        if allowed is not True:\n', '            if not allowed:\n', tests=BS_TESTS),
+    Mutation("bs_budget_default_allowed", "core/router_policy.py", 'result.data.get("allowed", no_verdict)', 'result.data.get("allowed", True)', tests=BS_TESTS),
+    Mutation("bs_budget_non_dict_allowed", "core/router_policy.py", 'if isinstance(result.data, dict) else no_verdict\n', 'if isinstance(result.data, dict) else True\n', tests=BS_TESTS),
+    Mutation("bs_budget_none_as_denied", "core/router_policy.py", '        if allowed is False:\n', '            if allowed is False or allowed is None:\n', tests=BS_TESTS),
+    Mutation("bs_budget_reason_text_dropped", "core/router_policy.py", 'f"budget check failed: {result.error}"', '"budget check failed"', tests=BS_TESTS),
+    Mutation("bs_budget_ran_not_tracked", "core/router_policy.py", '        budget_ran = True\n', '            budget_ran = False\n', tests=BS_TESTS),
+    Mutation("bs_budget_completeness_off", "core/router_policy.py", '    if complete and not budget_ran:\n', '        if False and not budget_ran:\n', tests=BS_TESTS),
+    Mutation("bs_budget_completeness_early", "core/router_policy.py", '    if complete and not budget_ran:\n', '        if not budget_ran:\n', tests=BS_TESTS),
+    Mutation("bs_budget_missing_wrong_module", "core/router_policy.py", '"module": module_type.BUDGET,\n            "reason": "budget check was not executed"', '"module": ModuleType.LOG,\n                    "reason": "budget check was not executed"', tests=BS_TESTS),
+    Mutation("bs_swarm_ran_not_tracked", "core/router_policy.py", '            swarm_ran = True\n', '                swarm_ran = False\n', tests=BS_TESTS),
+    Mutation("bs_swarm_completeness_off", "core/router_policy.py", '        if complete and not swarm_ran:\n', '            if False and not swarm_ran:\n', tests=BS_TESTS),
+    Mutation("bs_swarm_completeness_early", "core/router_policy.py", '        if complete and not swarm_ran:\n', '            if not swarm_ran:\n', tests=BS_TESTS),
+    Mutation("bs_swarm_missing_wrong_module", "core/router_policy.py", '"module": module_type.SWARM,\n                "reason": "swarm is mandatory for this request and was not executed"', '"module": ModuleType.LOG,\n                        "reason": "swarm is mandatory for this request and was not executed"', tests=BS_TESTS),
     Mutation("bs_final_check_dropped", BRAIN, 'swarm_required, complete=True)\n        if blocked is not None:', 'swarm_required, complete=True)\n        if False:', tests=BS_TESTS),
     Mutation("bs_final_check_not_complete", BRAIN, 'swarm_required, complete=True)', 'swarm_required, complete=False)', tests=BS_TESTS),
     Mutation("bs_swarm_flag_not_passed", BRAIN, 'self._blocking_decision(all_results, swarm_required)\n', 'self._blocking_decision(all_results, False)\n', tests=BS_TESTS),
@@ -1493,7 +1493,7 @@ MUTATIONS = [
              'return any(_contains_router_keyword(prompt, flag) for flag in self.ethical_red_flags)',
              'return all(_contains_router_keyword(prompt, flag) for flag in self.ethical_red_flags)', tests=BS_TESTS),
     Mutation("bs_p4_check_off", BRAIN, 'has_ethical_concerns = self.requires_swarm(prompt)', 'has_ethical_concerns = False', tests=BS_TESTS),
-    Mutation("bs_swarm_reason_text_dropped", BRAIN, 'f"swarm is mandatory for this request and failed: {result.error}"', '"swarm is mandatory for this request and failed"', tests=BS_TESTS),
+    Mutation("bs_swarm_reason_text_dropped", "core/router_policy.py", 'f"swarm is mandatory for this request and failed: {result.error}"', '"swarm is mandatory for this request and failed"', tests=BS_TESTS),
     Mutation('rv_think_drops_error', BRAIN, '"success", "error", "reason", "degraded"', '"success", "reason", "degraded"', tests=RV_TESTS),
     Mutation('rv_think_drops_degraded', BRAIN, '"reason", "degraded", "failed_modules", "failed_modules_detail"]', '"reason", "failed_modules", "failed_modules_detail"]', tests=RV_TESTS),
     Mutation('rv_think_drops_failed_modules', BRAIN, '"degraded", "failed_modules", "failed_modules_detail"]', '"degraded", "failed_modules_detail"]', tests=RV_TESTS),
@@ -2833,6 +2833,18 @@ def classify_result(code: object, output: object) -> str:
     return "inconclusive"
 
 
+def applied_replacement(m: Mutation) -> str:
+    """Adapta os replacements do método ao helper, preservando os pins do catálogo."""
+    if m.target != "core/router_policy.py":
+        return m.replacement
+    lines = []
+    for line in m.replacement.splitlines(keepends=True):
+        leading_spaces = len(line) - len(line.lstrip(" "))
+        lines.append(line[4:] if leading_spaces >= 4 else line)
+    replacement = "".join(lines)
+    return replacement.replace("self._NO_VERDICT", "no_verdict").replace("ModuleType.", "module_type.")
+
+
 def evaluate_mutation(workdir: Path, m: Mutation) -> dict:
     """Aplica o mutante na cópia `workdir`, roda seus testes e restaura o arquivo."""
     target = workdir / m.target
@@ -2840,7 +2852,7 @@ def evaluate_mutation(workdir: Path, m: Mutation) -> dict:
     matches = original.count(m.needle)
     if matches != 1:
         return {"name": m.name, "target": m.target, "status": "not_applied", "matches": matches}
-    target.write_text(original.replace(m.needle, m.replacement, 1), encoding="utf-8")
+    target.write_text(original.replace(m.needle, applied_replacement(m), 1), encoding="utf-8")
     started = time.time()
     try:
         code, output = run_tests_full(workdir, m.tests)
