@@ -7,6 +7,12 @@ tests: CURRENT_TESTS
 bandit_low: 140
 -->
 
+## Validação local do contrato de estímulo do spotlight — 2027-01-01
+
+Na branch `fix/spotlight-stimulus-identity-20270101`, worktree `/workspace/Nexus-spotlight-stimulus-identity-20270101`, base exata `2358834e2a49e03ac82cf7d4187b21a73ea4e889`, `AttentionalSpotlight.focus_on` recebeu uma guarda `isinstance(stimulus, StimulusItem)` antes de qualquer teste de duplicata, evicção ou gravação. O contrato novo usa capacidade 1 e confirma que entradas `None`, `object()` e `dict` levantam `TypeError` mantendo iguais o spotlight, foco atual e histórico. Na base, o teste RED falhou para os três casos porque a chamada não levantava `TypeError`.
+
+`python -m pytest -q test_attention_spotlight_stimulus_identity_contract.py test_attention_contract.py test_attention_spotlight_capacity_contract.py` passou 16 testes/26 subtestes; `python tools/cognitivo_eval.py --capability attention` passou AT1–AT6. O golden de fonte AT6 foi atualizado para `7fed2df32187e13788ec79ea4ba6d6997be334afbabc4c868f2262cc42bee212`; o fingerprint comportamental continuou `07877c7f811006b479729aa7faa7d6b82f824afc0d2bf2dc7514d059ce5f990b`. A suíte integral `NEXUS_AUDIT_DB=/tmp/nexus-spotlight-stimulus-identity-20270101.sqlite3 LC_ALL=C python -m unittest discover -p 'test_*.py'` passou 2.287 testes em 212,296 s (9 skips, 5 expected failures). Ruff nos arquivos Python da mudança, `py_compile`, `compileall` integral e `git diff --check` passaram. Ruff global encontrou F402 em `core/constitutional_brain.py:16545`, arquivo idêntico à base e fora deste escopo. Validação local em CPython 3.12.3, sem CI hospedada ou matriz de versões. Index vazio; sem stage, commit ou publicação.
+
 ## Extração do mecanismo de introspecção — validação local 2026-12-17
 
 Base e `origin/main` `38fb4ed09ed0c2dc7d4b53f42c53d9d1e622fac4`, branch isolada `feat/real-introspection-extraction-20261217`. `CognitiveState`, `IntrospectiveInsight`, `ProcessTrace` e `RealIntrospectionEngine` foram movidos para `core/introspection_engine.py`; a fachada reexporta os mesmos objetos. Os fingerprints AST coincidem com a base. O módulo extraído usa somente biblioteca padrão e importa sem carregar a fachada, NumPy ou Vita. `CompleteNexusBrain` conserva os caminhos habilitado/desabilitado, referências injetadas e agregação condicional de estatísticas.

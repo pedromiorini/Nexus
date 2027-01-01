@@ -1066,7 +1066,8 @@ def eval_working_memory(criteria="v1"):
     ]
 
 
-AT_SOURCE_SHA = "7e41b69d04daf775f020c598a93369b81973e0af6ac6614e1ff8e3433cc109a6"
+# Fonte atualizada após adicionar a validação de tipo atômica em focus_on.
+AT_SOURCE_SHA = "7fed2df32187e13788ec79ea4ba6d6997be334afbabc4c868f2262cc42bee212"
 AT_BEHAVIOR_SHA = "07877c7f811006b479729aa7faa7d6b82f824afc0d2bf2dc7514d059ce5f990b"
 _AT_NAMES = (
     "StimulusItem",
@@ -1534,7 +1535,7 @@ def eval_attention(criteria="v1"):
         _check("AT6", {"source_sha": source_sha, "sha_module": sha_module, "sha_brain": sha_brain,
                        "identity": identity, "standalone": standalone, "clock": payload["clock"],
                        "source_golden": AT_SOURCE_SHA, "behavior_golden": AT_BEHAVIOR_SHA},
-               at6, "SHA de fonte e de comportamento pré-registrados; reexport idêntico"),
+               at6, "fingerprints aprovados de fonte/comportamento; reexport idêntico"),
     ]
 
 
