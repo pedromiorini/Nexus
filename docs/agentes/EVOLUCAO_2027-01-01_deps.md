@@ -84,4 +84,62 @@ A primeira deve resolver `numpy==2.4.6`. A segunda deve resolver e pinar `numpy=
 
 ## Resultados
 
-Os critérios C/N acima ainda não foram medidos. Esta seção será preenchida depois do RED e do GREEN, sem alterar os critérios.
+Os critérios C/N acima não foram alterados depois da medição.
+
+Python 3.11.18 em `/tmp/nexus-ci`. Ruff 0.17.6, Bandit 1.9.4, Coverage 7.17.5, Hypothesis 6.170.17, NumPy 2.4.6 (lock). `PYTHONPATH=.`. `NEXUS_AUDIT_DB` fora do repo. `LC_ALL=C`.
+
+RED, arquivos ainda os de `a5d56e2` (commit `eb92506`, sem a correção):
+
+```sh
+PYTHONPATH=. NEXUS_AUDIT_DB=/tmp/nexus_audit_red.sqlite3 LC_ALL=C \
+  /tmp/nexus-ci/bin/python -m unittest -v test_deps_numpy_python_contract.py
+```
+
+Saída 1. `Ran 9 tests in 0.001s`. `FAILED (failures=2)`. C1–C6 e N2 passaram. N1 e N3 falharam (`False is not true`) porque `numpy==2.5.5` não é satisfeita pelo lock `2.4.6` e o limite inferior `2.5.5` excede `2.4.6`.
+
+GREEN, o mesmo comando depois da correção (commit `63f7681`): `Ran 9 tests in 0.001s`, saída 0, `OK`. Os critérios C/N não foram ajustados.
+
+### Critérios
+
+| id | RED | GREEN |
+|---|---|---|
+| C1 | passou | passou |
+| C2 | passou | passou |
+| C3 | passou | passou |
+| C4 | passou | passou |
+| C5 | passou | passou |
+| C6 | passou (diff da #307 falha o verificador) | passou |
+| N1 | falhou | passou |
+| N2 | passou | passou |
+| N3 | falhou | passou |
+
+H1 foi falsificada no RED: o piso `1.26` de `requirements.txt` não excede o lock. H2 foi falsificada: `requirements-dev.txt` da `main` não resolve no 3.11. H3 foi falsificada: o compile 3.11 da #307 não tem solução. H4 sobreviveu no GREEN: `uv pip compile --python-version 3.11 requirements-dev.txt` resolveu `numpy==2.4.6`. H5 não foi adotada.
+
+`uv pip compile --python-version 3.11 requirements.txt` resolveu `numpy==2.4.6`. O mesmo comando em `requirements-dev.txt` resolveu `numpy==2.4.6`, `coverage==7.18.1` e `hypothesis==6.179.0`. Fora do critério pré-registrado, o compile 3.12 de `requirements-dev.txt` resolveu `numpy==2.6.0`.
+
+## Gates neste ambiente
+
+- Ruff `check core vita tools test_*.py benchmarks/nexus_pomdp_benchmark_v2.py`: saída 0. `compileall -q` dos mesmos caminhos: saída 0.
+- Suíte `python -m unittest discover -p 'test_*.py'` na base `a5d56e2`: `Ran 2300 tests in 152.945s`, `OK (expected failures=5)`, saída 0.
+- Suíte no branch depois da correção, `coverage run --branch -m unittest discover -p 'test_*.py'`: `Ran 2309 tests in 399.722s`, `OK (expected failures=5)`, saída 0. `coverage run --append --branch core/constitutional_brain.py`: saída 0. JSON integrado: `result=passed`, `skipped=["0"]`.
+- Pisos da mesma execução, todos saída 0: total 87%; fila 97%; VRAM 95%; temporal 92%; Vita 81%; núcleo 75%; `core/cognitivo/*` 98%.
+- `python tools/test_summary.py --output /tmp/test-summary.json`: `executed 2309`, `passed 2309`, `failed 0`, `skipped 0`, `result=passed`, saída 0.
+- `reality_audit.py`: saída 0. Relatórios inalterados (`git diff --exit-code` limpo).
+- Bandit na `main` `a5d56e2` (arquivo extraído) e no branch: 140 LOW, 0 MEDIUM, 0 HIGH, 0 erros. Comparação de `(arquivo, test_id, severidade, texto, linha)`: `only_branch=[]`, `only_base=[]`. `security_triage.py ... SECURITY_TRIAGE.md --check`: saída 0.
+- `targeted_mutation.py`: `declared 102, applicable 102, killed 102, survived 0, not_applied 0`, score 100, saída 0. Nenhum mutante novo foi acrescentado.
+- `bash tools/agente/predeleg.sh HEAD origin/main` saiu 0 (`OK: sem conflito`). `validar_registro.py --expirados aviso` saiu 0, só os dois avisos de versão 3.4.1. `PY=/tmp/nexus-ci/bin/python bash tools/agente/claims_contrato.sh .` com o claim saiu 0. `PY=/tmp/nexus-ci/bin/python bash tools/agente/artefatos_drift.sh .` saiu 0.
+- `bash tools/agente/replay/run_replay.sh` não rodou: esta rodada não alterou scripts de guarda nem skills.
+- `tools/cognitivo_mutation.py` não foi reexecutado localmente: nenhum arquivo de `core/` mudou.
+
+## Limitações
+
+- O CI continua instalando `requirements-ci.lock` (`numpy==2.4.6`, coverage 7.17.5, hypothesis 6.170.17). Os pins novos de `requirements-dev.txt` não entram no gate.
+- `increase-if-necessary` impede o Dependabot de subir o piso `numpy>=1.26,<3` só porque 2.6.0 existe; um pin `numpy==...` ainda pode ser proposto. O contrato falha se a linha ativa no 3.11 deixar de ser satisfeita pelo lock.
+- O avaliador stdlib cobre os marcadores `python_version` usados aqui; marcador composto (`and`/`or`) falha fechado.
+- `requirements.txt` não ganhou marcador: o intervalo `>=1.26,<3` já resolve 2.4.6 no 3.11.
+
+## Não verificado
+
+CI hospedado deste head, actionlint, zizmor, Python 3.12/3.13 locais da suíte, e mutação cognitiva. A demo `python core/constitutional_brain.py` rodou só como append de coverage; o banner dela não é evidência de capacidade. PRs #38–#50, #60 e #307 não foram comentadas, rebaseadas nem tiveram branches apagadas. Nenhum verificador desta sessão falhou depois do GREEN; `docs/agentes/LICOES_APRENDIDAS.md` não recebeu entrada nova.
+
+`docs/agentes/CLAIMS.yaml` ainda contém o claim temporário de `grok-bot` neste ponto. O último commit desta PR devolve `claims: []` (§9C.3). Esta rodada não marca o PR como pronto e não mescla.
