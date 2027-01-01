@@ -5,8 +5,10 @@ toda reatribuição de capacity usam o protocolo de índice e exigem valor posit
 Subclasses que sombreiam o descriptor `capacity` ou usam descritores de slot
 customizados não são suportadas pelo contrato de validação de capacidade.
 Não há relógio injetável: decay e rehearsal usam time.time().
+prioritize_item recusa priority inválido antes de alterar activation.
 """
 
+import math
 import time
 import uuid
 from dataclasses import dataclass
@@ -51,6 +53,13 @@ def _positive_capacity(capacity: SupportsIndex) -> int:
     if normalized <= 0:
         raise ValueError("capacity must be a positive integer")
     return normalized
+
+
+def _require_priority(priority) -> None:
+    if isinstance(priority, bool) or not isinstance(priority, (int, float)):
+        raise ValueError("priority deve ser um número finito")
+    if not math.isfinite(priority):
+        raise ValueError("priority deve ser um número finito")
 
 
 def _restore_working_memory_state(instance: Any, state: Any) -> None:
@@ -332,6 +341,7 @@ class CentralExecutive:
 
     def prioritize_item(self, item: WorkingMemoryItem, priority: float):
         """Priorizar item"""
+        _require_priority(priority)
         # Boost activation baseado em prioridade
         boost = priority * 0.3
         item.activation = min(1.0, item.activation + boost)
