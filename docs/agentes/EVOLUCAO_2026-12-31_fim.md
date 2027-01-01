@@ -76,3 +76,66 @@ PYTHONPATH=. NEXUS_AUDIT_DB=/tmp/nexus_audit_red.sqlite3 LC_ALL=C \
 - **N5.** Controle: `allocate_attention("planning", strength=2.0)` continua devolvendo `strength == 1.0` (já verdadeiro na base; o clamp caracterizado não muda).
 
 No RED, C1–C5 e C7 devem passar e N1, N2 e N4 devem falhar. N5 e o clamp existente são controles da base. C6 só se reexecuta depois da guarda. Qualquer C que falhe no GREEN, ou qualquer N (exceto o controle N5, que já passa na base) que continue falhando no GREEN, interrompe a rodada.
+
+## Resultados
+
+Os critérios C/N acima não foram alterados depois da medição.
+
+Python 3.11.18 em `/tmp/nexus-ci`. Ruff 0.17.6, Bandit 1.9.4, Coverage 7.17.5, Hypothesis 6.170.17, NumPy 2.4.6. `PYTHONPATH=.`. `NEXUS_AUDIT_DB` fora do repo. `LC_ALL=C`.
+
+RED, produção ainda a de `40db6ce` (commit `46e4082`, sem a guarda):
+
+```sh
+PYTHONPATH=. NEXUS_AUDIT_DB=/tmp/nexus_audit_red.sqlite3 LC_ALL=C \
+  /tmp/nexus-ci/bin/python -m unittest -v test_working_memory_priority_contract.py
+```
+
+Saída 1. `Ran 8 tests in 0.045s`. `FAILED (failures=9, errors=4)`. C1–C5, C7 e N5 passaram. As 8 falhas de N1 (`True`, `False`, NaN, ±inf, `numpy.int64(1)`, `numpy.True_`, `numpy.float64("nan")`) e a falha de N2 são `ValueError not raised`. Os 4 erros de N1/N4 são `TypeError` da multiplicação em `"1.0"`, `None`, lista e `Decimal("1.0")`.
+
+GREEN, o mesmo comando depois da guarda (commit `a38b746`): `Ran 8 tests in 0.050s`, saída 0, `OK`. C6: `test_working_memory_contract` passou 38/38, saída 0, inclusive WM6. N1, N2, N4 e N5 passaram. Os critérios C/N não foram ajustados.
+
+### Critérios
+
+| id | RED | GREEN |
+|---|---|---|
+| C1 | passou | passou |
+| C2 | passou | passou |
+| C3 | passou | passou |
+| C4 | passou | passou |
+| C5 | passou | passou |
+| C6 | controle da base (não reexecutado no RED isolado) | passou 38/38 |
+| C7 | passou | passou |
+| N1 | falhou (8× `ValueError not raised`; 4× `TypeError`) | passou |
+| N2 | falhou (`ValueError not raised`) | passou |
+| N3 | sem caso próprio; coberto por N1 | sem caso próprio |
+| N4 | falhou (4× `TypeError`) | passou |
+| N5 | passou | passou |
+
+H1, H2 e H3 foram falsificadas no RED. H4 sobreviveu no controle, antes e depois.
+
+## Gates neste ambiente
+
+- Ruff `check core vita tools test_*.py benchmarks/nexus_pomdp_benchmark_v2.py`: saída 0. `compileall -q` dos mesmos caminhos: saída 0. `git diff --check`: saída 0.
+- Suíte `python -m unittest discover -p 'test_*.py'` na base `40db6ce`: `Ran 2278 tests in 141.215s`, `OK (expected failures=5)`, saída 0.
+- Suíte no branch depois da guarda, `coverage run --branch -m unittest discover -p 'test_*.py'`: `Ran 2286 tests in 364.913s`, `OK (expected failures=5)`, saída 0. `coverage run --append --branch core/constitutional_brain.py`: saída 0. JSON integrado: `result=passed`, `skipped=["0"]`, listas `missing`/`unexpected`/`conflicting`/`duplicates` vazias.
+- Pisos da mesma execução, todos saída 0: fila 97%; VRAM 95%; temporal 92%; Vita 81%; núcleo 75%; `core/cognitivo/*` 98%. `core/cognitivo/working_memory.py` 95% (261 statements, 12 miss).
+- `python tools/test_summary.py --output /tmp/test-summary.json`: `executed 2286`, `passed 2286`, `failed 0`, `skipped 0`, `result=passed`, saída 0.
+- `reality_audit.py`: saída 0. Relatórios regenerados: `working_memory.py` passou de 558 para 568 linhas e de 33 para 34 funções; extraídos de 12621 para 12631.
+- Bandit na `main` `40db6ce`, `bandit -q -r core vita tools -f json`: 140 LOW, 0 MEDIUM, 0 HIGH, 0 erros. No branch, `bandit -q -r core vita tools -b /tmp/bandit-base.json -f json`: 0 achados novos, saída 0. Varredura completa no branch: 140 LOW, 0 MEDIUM, 0 HIGH. Comparação de `(arquivo, linha, test_id, severidade, texto)`: `only_branch=[]`, `only_base=[]`. `security_triage.py ... SECURITY_TRIAGE.md --check`: saída 0. `embedded_assert_audit.py /tmp/bandit-branch.json core/constitutional_brain.py`: `ok` true, saída 0.
+- `targeted_mutation.py`: `declared 102, applicable 102, killed 102, survived 0, not_applied 0`, score 100, saída 0. Nenhum mutante cita a guarda nova de `priority`. Nenhum mutante novo foi acrescentado.
+- `bash tools/agente/predeleg.sh HEAD origin/main` depois da guarda, com HEAD em `a38b746`, saiu 0 (`OK: sem conflito`). `validar_registro.py --expirados aviso` saiu 0, só os dois avisos de versão 3.4.1. `PY=/tmp/nexus-ci/bin/python bash tools/agente/claims_contrato.sh .` com o claim saiu 0: `OK: 1 claim(s) ativo(s), nenhum contrato de lista vazia`.
+- `bash tools/agente/replay/run_replay.sh` não rodou: esta rodada não alterou scripts de guarda nem skills.
+
+## Limitações
+
+- A guarda vale só para `priority` em `prioritize_item`. `item` continua sem validação de tipo; `None` ainda levanta `AttributeError` depois da guarda de `priority` se `priority` for válido.
+- Não há intervalo `[0, 1]`: `10.0` e `-0.1` continuam aceitos, como no caminho medido. Prioridade negativa finita reduz `activation`.
+- Subclasse de `int` continua aceita. `numpy.float64` finito também é aceito, porque é subclasse de `float`. `numpy.int64` é recusado.
+- `allocate_attention` continua com o clamp caracterizado, inclusive `True`/`False`/NaN/±inf.
+- Activation já gravada com priority inválido não é revalidada na leitura.
+
+## Não verificado
+
+Python 3.12 e 3.13 locais, actionlint, zizmor e o CI hospedado deste head. A demo `python core/constitutional_brain.py` não foi executada isoladamente além do append de coverage; o banner dela não seria evidência de capacidade. Mutação dirigida da guarda nova. `tools/cognitivo_mutation.py` não foi reexecutado neste ambiente. A atestação `state_consistency_audit.py` não foi reproduzida no formato do job. PRs #38–#50 e #60 não foram comentadas, rebaseadas nem tiveram branches apagadas. Nenhum verificador desta sessão falhou depois da guarda; `docs/agentes/LICOES_APRENDIDAS.md` não recebeu entrada nova. `bash tools/agente/artefatos_drift.sh .`, `claims_contrato.sh` e `claim_saida.sh . grok-bot` no head entregue ficam medidos no relatório da entrega, depois deste commit.
+
+`docs/agentes/CLAIMS.yaml` ganhou um claim de `grok-bot` no primeiro commit (`expira_em: 2027-01-04T00:00:00+00:00`; arquivos `core/cognitivo/working_memory.py`, `test_working_memory_priority_contract.py`, este handoff, `docs/agentes/CLAIMS.yaml`, `AUDIT_REALITY_REPORT.md` e `audit_reality.json`). Este commit devolve `claims: []` (§9C.3). Esta rodada não marca o PR como pronto e não mescla.
