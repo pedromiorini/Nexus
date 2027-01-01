@@ -162,9 +162,9 @@
       },
       {
         "path": "core/cognitivo/working_memory.py",
-        "lines": 558,
+        "lines": 568,
         "classes": 6,
-        "functions": 33
+        "functions": 34
       },
       {
         "path": "core/discourse_processor.py",
