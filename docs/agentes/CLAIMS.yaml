@@ -1,14 +1,4 @@
 # Claims (leases): vivem só no branch do PR aberto; o último commit do PR remove o claim antes do merge (§9C.3, v3.4.2).
 # Dois claims ativos não podem cobrir o mesmo arquivo. Prazo máximo recomendado: 72 h.
 schema_version: 1
-claims:
-  - agente: grok-bot
-    tarefa: "alternativa à #307: NumPy instalável no Python 3.11 sem subir o piso de requirements.txt"
-    arquivos:
-      - requirements.txt
-      - requirements-dev.txt
-      - .github/dependabot.yml
-      - test_deps_numpy_python_contract.py
-      - docs/agentes/EVOLUCAO_2027-01-01_deps.md
-      - docs/agentes/CLAIMS.yaml
-    expira_em: "2027-01-04T06:00:00+00:00"
+claims: []

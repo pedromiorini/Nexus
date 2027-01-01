@@ -142,4 +142,4 @@ H1 foi falsificada no RED: o piso `1.26` de `requirements.txt` não excede o loc
 
 CI hospedado deste head, actionlint, zizmor, Python 3.12/3.13 locais da suíte, e mutação cognitiva. A demo `python core/constitutional_brain.py` rodou só como append de coverage; o banner dela não é evidência de capacidade. PRs #38–#50, #60 e #307 não foram comentadas, rebaseadas nem tiveram branches apagadas. Nenhum verificador desta sessão falhou depois do GREEN; `docs/agentes/LICOES_APRENDIDAS.md` não recebeu entrada nova.
 
-`docs/agentes/CLAIMS.yaml` ainda contém o claim temporário de `grok-bot` neste ponto. O último commit desta PR devolve `claims: []` (§9C.3). Esta rodada não marca o PR como pronto e não mescla.
+`docs/agentes/CLAIMS.yaml` ganhou um claim de `grok-bot` no primeiro commit (`expira_em: 2027-01-04T06:00:00+00:00`; arquivos `requirements.txt`, `requirements-dev.txt`, `.github/dependabot.yml`, `test_deps_numpy_python_contract.py`, este handoff e `docs/agentes/CLAIMS.yaml`). Este commit devolve `claims: []` (§9C.3). Esta rodada não marca o PR como pronto e não mescla.
