@@ -3,6 +3,7 @@
 Extração strangler: o código abaixo foi movido sem alteração de comportamento;
 core.constitutional_brain reexporta MCTSNode, PlanResult e RealMCTSPlanner
 no ponto original.
+MCTSNode.ucb1 recusa exploration_constant inválido antes de calcular UCB.
 """
 
 import copy
@@ -19,6 +20,19 @@ from core.cognitivo.causal_world_model import STATUS_UTILITY
 
 __all__ = ["DECLARED_SUCCESS_CAP", "DEFAULT_VETOES", "MCTSNode", "PlanResult", "RealMCTSPlanner",
            "compare_allowed_futures"]
+
+
+def _require_ucb1_exploration_constant(exploration_constant):
+    """Alinha ucb1 à fronteira já medida no construtor, com texto distinto das agulhas."""
+    if isinstance(exploration_constant, bool):
+        raise TypeError("exploration_constant must be a real number")
+    if not isinstance(exploration_constant, Real):
+        raise TypeError("exploration_constant must be a real number")
+    finite = math.isfinite(exploration_constant)
+    if not finite:
+        raise ValueError("exploration_constant must be finite")
+    if exploration_constant < 0.0:
+        raise ValueError("exploration_constant must be non-negative")
 
 # P1b: ações que o planejador não recomenda por padrão (motivo devolvido em PlanResult.vetoed_actions).
 # Quem quiser planejar com elas passa ``vetoes={}`` (ou outro mapa) ao construir o planejador.
@@ -140,6 +154,7 @@ class MCTSNode:
         
         UCB1 = avg_reward + C * sqrt(ln(parent_visits) / visits)
         """
+        _require_ucb1_exploration_constant(exploration_constant)
         if self.visits == 0:
             return float('inf')  # Nós não visitados têm prioridade máxima
 
