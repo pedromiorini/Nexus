@@ -108,9 +108,9 @@
       },
       {
         "path": "core/cognitivo/mcts_planner.py",
-        "lines": 688,
+        "lines": 703,
         "classes": 3,
-        "functions": 29
+        "functions": 30
       },
       {
         "path": "core/cognitivo/mental_simulation.py",
