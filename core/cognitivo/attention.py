@@ -241,6 +241,9 @@ class AttentionalSpotlight:
             stimulus: Item a focar
             strength: Força do foco (0-1)
         """
+        if not isinstance(stimulus, StimulusItem):
+            raise TypeError("stimulus deve ser uma instância de StimulusItem")
+
         # Se já no spotlight, aumentar força
         if stimulus in self.spotlight:
             # Já focado

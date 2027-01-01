@@ -42,7 +42,7 @@
       },
       {
         "path": "core/cognitivo/attention.py",
-        "lines": 508,
+        "lines": 511,
         "classes": 7,
         "functions": 24
       },
