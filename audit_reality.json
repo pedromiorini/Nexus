@@ -227,6 +227,12 @@
         "functions": 9
       },
       {
+        "path": "core/router_policy.py",
+        "lines": 91,
+        "classes": 0,
+        "functions": 1
+      },
+      {
         "path": "core/system_health_diagnostics.py",
         "lines": 375,
         "classes": 4,
@@ -239,7 +245,7 @@
         "functions": 6
       }
     ],
-    "core_lines": 18889,
+    "core_lines": 18849,
     "classes": 148,
     "functions": 536,
     "pass_only_functions": [],

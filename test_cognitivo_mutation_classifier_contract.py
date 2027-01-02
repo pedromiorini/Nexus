@@ -33,7 +33,7 @@ from tools import cognitivo_mutation as cm  # noqa: E402
 from tools.targeted_mutation import COPY_IGNORE  # noqa: E402
 
 # Pins após reancorar três mutantes MCTS para os pontos atuais de veto/cache.
-IDENTITY_SHA256 = "2b6de9fbbfaf93ae85dd16b8110ab53976a9fbcf4ee6da54dcab338e60c32a86"
+IDENTITY_SHA256 = "832731ccd972dc62f4eaaf8c6a89ddaf2f46d5ed528323a4612e86a29ae73c2a"
 REPLACEMENT_SHA256_EXCEPT_KWARGS = "d735b85be7d23d95e9108081629fd7838a9255ee389d0e40d23711c912a2992a"
 # Hashes-base dos contratos alterados por regressões autorizadas nesta auditoria, inclusive extensões N9 documentadas.
 PINNED_N9 = {
@@ -456,7 +456,7 @@ class CatalogAndPins(unittest.TestCase):
         target = workdir / mutation.target
         original = target.read_text(encoding="utf-8")
         self.assertEqual(original.count(mutation.needle), 1, mutation.name)
-        target.write_text(original.replace(mutation.needle, mutation.replacement, 1), encoding="utf-8")
+        target.write_text(original.replace(mutation.needle, cm.applied_replacement(mutation), 1), encoding="utf-8")
         try:
             env = {**os.environ, "PYTHONPATH": str(workdir), "PYTHONDONTWRITEBYTECODE": "1"}
             completed = subprocess.run(
@@ -503,7 +503,7 @@ class CatalogAndPins(unittest.TestCase):
     def test_c7_every_catalog_mutant_compiles(self):
         for mutation in cm.MUTATIONS:
             source = (ROOT / mutation.target).read_text(encoding="utf-8")
-            mutated = source.replace(mutation.needle, mutation.replacement, 1)
+            mutated = source.replace(mutation.needle, cm.applied_replacement(mutation), 1)
             with self.subTest(name=mutation.name):
                 compile(mutated, str(ROOT / mutation.target), "exec")
 
