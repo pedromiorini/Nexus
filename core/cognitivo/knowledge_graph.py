@@ -54,6 +54,13 @@ def _require_confidence(confidence):
         raise ValueError("confidence deve estar em [0, 1]")
 
 
+def _require_max_hops(max_hops):
+    if isinstance(max_hops, bool) or not isinstance(max_hops, int):
+        raise TypeError("max_hops must be an integer")
+    if max_hops < 0:
+        raise ValueError("max_hops must be non-negative")
+
+
 class RealKnowledgeGraph:
     """
     POST4: Knowledge Graph Híbrido — REAL e FUNCIONAL
@@ -264,6 +271,7 @@ class RealKnowledgeGraph:
         Raciocínio multi-salto: encontrar caminho de start → end.
         Usa BFS para encontrar caminho mais curto.
         """
+        _require_max_hops(max_hops)
         self.total_queries += 1
         self.total_multihop_queries += 1
         if start_id not in self.entity_index or end_id not in self.entity_index: return QueryResult([], [], "", 0.0, 0)
