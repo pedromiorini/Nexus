@@ -58,7 +58,11 @@ def _normalized_policy_body(function):
             return item
 
     normalized = NormalizeInjectedNames().visit(ast.Module(body=body, type_ignores=[]))
-    return ast.dump(ast.fix_missing_locations(normalized), include_attributes=False)
+    dump_kwargs = {"include_attributes": False}
+    if "show_empty" in inspect.signature(ast.dump).parameters:
+        # Python 3.13 omite campos vazios por padrão; preserve o formato do 3.12.
+        dump_kwargs["show_empty"] = True
+    return ast.dump(ast.fix_missing_locations(normalized), **dump_kwargs)
 
 
 class RouterPolicyExtractionContract(unittest.TestCase):
