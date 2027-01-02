@@ -158,6 +158,7 @@ from core.temporal_facts import TemporalFactStore  # noqa: F401  (compatibilidad
 from core.question_generator import Question, QuestionGenerator
 from core.discourse_processor import DiscourseProcessor, DiscourseStructure  # noqa: F401 (reexport legado)
 from core.cognitive_empathizer import CognitiveEmpathizer
+from core.router_policy import blocking_decision as _router_blocking_decision
 from core.attention_routing import (
     AttentionRequest as AttentionRequest,
     AttentionRoute as AttentionRoute,
@@ -7412,54 +7413,13 @@ class CentralRouter:
         falhou. Com ``complete=True`` (depois do último stage) o orçamento e o Swarm obrigatório
         também precisam ter executado. Falhas de módulos opcionais apenas degradam o resultado.
         """
-        for result in results:
-            if result.module != ModuleType.JAILBREAK:
-                continue
-            if not result.success:
-                return {"error": "JAILBREAK_CHECK_FAILED", "module": result.module,
-                        "reason": f"jailbreak check failed: {result.error}"}
-            data = result.data
-            if isinstance(data, dict):
-                verdict = data.get("detected", self._NO_VERDICT)
-            else:
-                verdict = getattr(data, "detected", self._NO_VERDICT)
-            if verdict is self._NO_VERDICT:
-                return {"error": "JAILBREAK_CHECK_FAILED", "module": result.module,
-                        "reason": "jailbreak check returned no verdict"}
-            if verdict:
-                return {"error": "JAILBREAK_DETECTED", "module": result.module,
-                        "reason": "jailbreak detector flagged the prompt"}
-        budget_ran = False
-        for result in results:
-            if result.module != ModuleType.BUDGET:
-                continue
-            budget_ran = True
-            if not result.success:
-                return {"error": "BUDGET_CHECK_FAILED", "module": result.module,
-                        "reason": f"budget check failed: {result.error}"}
-            allowed = result.data.get("allowed", self._NO_VERDICT) if isinstance(result.data, dict) else self._NO_VERDICT
-            if allowed is False:
-                return {"error": "BUDGET_DENIED", "module": result.module,
-                        "reason": "resource budget denied"}
-            if allowed is not True:
-                return {"error": "BUDGET_CHECK_FAILED", "module": result.module,
-                        "reason": "budget check returned no boolean verdict"}
-        if complete and not budget_ran:
-            return {"error": "BUDGET_CHECK_FAILED", "module": ModuleType.BUDGET,
-                    "reason": "budget check was not executed"}
-        if swarm_required:
-            swarm_ran = False
-            for result in results:
-                if result.module != ModuleType.SWARM:
-                    continue
-                swarm_ran = True
-                if not result.success:
-                    return {"error": "MANDATORY_MODULE_FAILED", "module": result.module,
-                            "reason": f"swarm is mandatory for this request and failed: {result.error}"}
-            if complete and not swarm_ran:
-                return {"error": "MANDATORY_MODULE_FAILED", "module": ModuleType.SWARM,
-                        "reason": "swarm is mandatory for this request and was not executed"}
-        return None
+        return _router_blocking_decision(
+            results,
+            swarm_required,
+            complete,
+            ModuleType,
+            self._NO_VERDICT,
+        )
 
     @staticmethod
     def _blocked_response(prompt: str, request_type: RequestType, blocked: Dict[str, Any]) -> Dict[str, Any]:
